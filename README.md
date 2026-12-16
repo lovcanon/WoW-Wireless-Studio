@@ -5,6 +5,8 @@ SteelSeries World of Warcraft Wireless MMO mouse. This is a **source-available
 project, not an OSI-approved open-source project**. Current source revision:
 **v0.8.0-beta**.
 
+中文说明见 [README.zh-CN.md](README.zh-CN.md)。
+
 > **Public release status: source-available.** The repository publishes the
 > project source and documentation under PolyForm Noncommercial 1.0.0. Binary
 > artifacts are withheld from the initial public release pending resolution of
@@ -76,6 +78,8 @@ The package contains:
 | `PortableShortcuts.cmd` | Optional shortcut helper (double-click, no console) |
 | `PortableShortcuts.ps1` | Scriptable shortcut / startup helper |
 | `README.txt` | Short portable instructions |
+| `README.zh-CN.md` | 中文使用与构建说明 |
+| `LICENSE`, `THIRD_PARTY_NOTICES.md`, `docs/third-party/` | 许可与第三方通知 |
 
 ### Optional shortcuts and startup
 
@@ -149,6 +153,7 @@ dotnet publish -c Release -r win-x64 --self-contained true `
 ## Documentation
 
 - `LICENSE` — PolyForm Noncommercial 1.0.0 terms with Required Notices
+- `README.zh-CN.md` — 中文说明
 - `COMMERCIAL_LICENSE.md` — commercial licensing contact and scope
 - `CONTRIBUTING.md` and `CLA.md` — contribution and re-licensing terms
 - `THIRD_PARTY_NOTICES.md` — dependency and vendor material inventory

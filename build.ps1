@@ -45,6 +45,16 @@ Copy-Item (Join-Path $portableDir 'WoWWirelessStudio.exe') $portablePackageDir -
 Copy-Item (Join-Path $root 'portable\PortableShortcuts.ps1') $portablePackageDir -Force
 Copy-Item (Join-Path $root 'portable\PortableShortcuts.cmd') $portablePackageDir -Force
 Copy-Item (Join-Path $root 'portable\README.txt') $portablePackageDir -Force
+Copy-Item (Join-Path $root 'README.zh-CN.md') $portablePackageDir -Force
+Copy-Item (Join-Path $root 'LICENSE') $portablePackageDir -Force
+Copy-Item (Join-Path $root 'THIRD_PARTY_NOTICES.md') $portablePackageDir -Force
+Copy-Item (Join-Path $root 'TRADEMARKS.md') $portablePackageDir -Force
+Copy-Item (Join-Path $root 'PROVENANCE.md') $portablePackageDir -Force
+
+$portableNoticesDir = Join-Path $portablePackageDir 'docs\third-party'
+if (Test-Path -LiteralPath $portableNoticesDir) { Remove-Item -LiteralPath $portableNoticesDir -Recurse -Force }
+New-Item -ItemType Directory -Force -Path $portableNoticesDir | Out-Null
+Copy-Item -Path (Join-Path $root 'docs\third-party\*') -Destination $portableNoticesDir -Recurse -Force
 
 foreach ($obsolete in @(
     'WoW-Wireless-Studio-win-x64.zip',
@@ -64,6 +74,9 @@ try {
     Expand-Archive -LiteralPath $packageZip -DestinationPath $stagingDir
     $packagedExe = Join-Path $stagingDir 'WoWWirelessStudio.exe'
     if (-not (Test-Path -LiteralPath $packagedExe)) { throw 'Portable archive is missing WoWWirelessStudio.exe.' }
+    foreach ($requiredNotice in @('LICENSE', 'THIRD_PARTY_NOTICES.md', 'docs\third-party\dotnet-runtime-8.0.34\THIRD-PARTY-NOTICES.TXT', 'docs\third-party\system-management-8.0.0\LICENSE.TXT')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $stagingDir $requiredNotice))) { throw "Portable archive is missing required notice: $requiredNotice" }
+    }
     $process = Start-Process -FilePath $packagedExe -ArgumentList '--minimized' -WorkingDirectory $stagingDir -PassThru
     Start-Sleep -Seconds 3
     if ($process.HasExited) { throw "Portable executable exited during smoke test with code $($process.ExitCode)." }
