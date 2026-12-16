@@ -1,0 +1,61 @@
+# Build output and local tool caches
+bin/
+obj/
+publish/
+.dotnet-home/
+NuGet/
+.vs/
+.idea/
+TestResults/
+*.user
+*.suo
+*.binlog
+*.log
+
+# Private working material and publication audit scratch files
+_private/
+PROJECT_PLAN.md
+ui-*.png
+
+# Official vendor libraries, artwork, and derived branding assets.
+# The local build may use these, but they must never be committed or released.
+assets/*.dll
+assets/*.exe
+assets/branding/
+assets/mouse-*.png
+assets/mouse-*.jpg
+assets/mouse-*.jpeg
+assets/mouse-*.webp
+assets/*.ico
+
+# Do not let binaries, archives, or images enter the public repository by accident.
+*.dll
+*.exe
+*.lib
+*.pdb
+*.ico
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.bmp
+*.gif
+*.pdf
+*.svg
+*.zip
+*.7z
+*.nupkg
+*.snupkg
+
+# Secrets, signing material, and local environment files
+*.pfx
+*.p12
+*.snk
+*.key
+*.pem
+*.cer
+*.crt
+*.jks
+*.keystore
+.env
+.env.*

@@ -1,0 +1,52 @@
+<Window x:Class="WoWWirelessStudio.Views.TraySettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Settings" Width="480" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        Background="{DynamicResource BackgroundBrush}" Foreground="{DynamicResource TextBrush}">
+  <Border Style="{DynamicResource Card}" Margin="16">
+    <StackPanel>
+      <TextBlock x:Name="HeadingText" FontSize="18" FontWeight="SemiBold" Text="Settings"/>
+
+      <Label x:Name="LanguageLabel" Content="Language" Margin="0,14,0,0"/>
+      <ComboBox x:Name="LanguageBox" Margin="0,6,0,0" Padding="8,6">
+        <ComboBoxItem Tag="en">English</ComboBoxItem>
+        <ComboBoxItem Tag="zh-CN">简体中文</ComboBoxItem>
+      </ComboBox>
+
+      <Label x:Name="DisplayLabel" Content="Show in tray" Margin="0,14,0,0"/>
+      <ComboBox x:Name="DisplayBox" Margin="0,6,0,0" Padding="8,6">
+        <ComboBoxItem x:Name="TrayBatteryChargingItem" Tag="Battery + charging">Battery % and charging state</ComboBoxItem>
+        <ComboBoxItem x:Name="TrayBatteryOnlyItem" Tag="Battery only">Battery % only</ComboBoxItem>
+        <ComboBoxItem x:Name="TrayIconOnlyItem" Tag="Icon only">Icon only</ComboBoxItem>
+      </ComboBox>
+
+      <Label x:Name="AlertLabel" Content="Low battery alert" Margin="0,14,0,0"/>
+      <ComboBox x:Name="AlertBox" Margin="0,6,0,0" Padding="8,6">
+        <ComboBoxItem x:Name="AlertOffItem" Tag="Off">Off</ComboBoxItem>
+        <ComboBoxItem x:Name="Alert10Item" Tag="10%">At 10%</ComboBoxItem>
+        <ComboBoxItem x:Name="Alert20Item" Tag="20%">At 20%</ComboBoxItem>
+        <ComboBoxItem x:Name="Alert30Item" Tag="30%">At 30%</ComboBoxItem>
+      </ComboBox>
+
+      <CheckBox x:Name="ChargingToastBox" Content="Show a toast when the mouse starts charging" Margin="0,16,0,0"/>
+      <CheckBox x:Name="FullToastBox" Content="Show a toast when the battery reaches full" Margin="0,8,0,0"/>
+      <Button x:Name="PreviewButton" Style="{DynamicResource GhostButton}" Content="Preview a toast now" HorizontalAlignment="Left"
+              Margin="0,16,0,0" Click="Preview_Click"/>
+
+      <TextBlock x:Name="ToastHintText" Foreground="{DynamicResource MutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,14,0,0"
+                 Text="Toasts appear centered above the taskbar and fade out automatically."/>
+
+      <Separator Background="{DynamicResource BorderBrush}" Margin="0,18,2,0"/>
+      <TextBlock x:Name="StartupHeadingText" FontSize="15" FontWeight="SemiBold" Text="Startup" Margin="0,16,0,0"/>
+      <CheckBox x:Name="StartWithWindowsBox" Content="Launch WoW Wireless Studio when I sign in" Margin="0,12,0,0"/>
+      <TextBlock x:Name="StartupHintText" Foreground="{DynamicResource MutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0"
+                 Text="Starts minimized in the system tray and uses the current portable .exe location."/>
+
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+        <Button x:Name="CancelButton" Style="{DynamicResource GhostButton}" Content="Cancel" Margin="0,0,8,0" Click="Cancel_Click"/>
+        <Button x:Name="SaveButton" Style="{DynamicResource PrimaryButton}" Content="Save" Click="Save_Click"/>
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</Window>

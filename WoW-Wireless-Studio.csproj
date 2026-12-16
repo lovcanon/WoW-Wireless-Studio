@@ -1,0 +1,59 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <PlatformTarget>x64</PlatformTarget>
+    <ApplicationIcon>assets\branding\app-icon.ico</ApplicationIcon>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>WoWWirelessStudio</RootNamespace>
+    <AssemblyName>WoWWirelessStudio</AssemblyName>
+   
+   <Version>0.8.0-beta</Version>
+   <AssemblyVersion>0.8.0.0</AssemblyVersion>
+   <FileVersion>0.8.0.0</FileVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- UseWindowsForms pulls in implicit usings for System.Windows.Forms and
+         System.Drawing, which collide with WPF's Application / MessageBox / Color
+         / Brush / Point / Size. Keep only the WPF namespaces implicit. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="Interop.BSteelLinkLib">
+      <HintPath>assets\Interop.BSteelLinkLib.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Management" Version="8.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="assets\branding\app-icon.ico" />
+    <!-- Mouse artwork is embedded so the portable build is a single .exe.
+         Resource (not None/CopyToOutput) keeps it inside the assembly. -->
+    <Resource Include="assets\mouse-top@4x.png" />
+    <Resource Include="assets\mouse-left@4x.png" />
+    <Resource Include="assets\mouse-right@4x.png" />
+    <Resource Include="assets\mouse-top.png" />
+    <Resource Include="assets\mouse-left.png" />
+    <Resource Include="assets\mouse-right.png" />
+    <Resource Include="assets\mouse-top-modern@4x.png" />
+    <Resource Include="assets\mouse-left-modern@4x.png" />
+    <Resource Include="assets\mouse-right-modern@4x.png" />
+    <Resource Include="assets\mouse-top-modern.png" />
+    <Resource Include="assets\mouse-left-modern.png" />
+    <Resource Include="assets\mouse-right-modern.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="assets\Interop.BSteelLinkLib.dll" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
