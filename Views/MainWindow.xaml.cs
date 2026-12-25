@@ -240,7 +240,7 @@ public partial class MainWindow
 
     private void TryRestoreIndependentMappings()
     {
-        if (!_deviceService.IsIndependentTransport)
+        if (!_deviceService.HasLiveMappingTransport)
         {
             _independentMappingsRestored = false;
             return;
@@ -249,7 +249,7 @@ public partial class MainWindow
         try
         {
             _deviceService.StartIndependentMappingSession();
-            if (_settings.Mappings != null && !_settings.InGameMode)
+            if (!_settings.InGameMode)
             {
                 _deviceService.RestoreIndependentMappings(_mappings);
             }
@@ -329,7 +329,7 @@ public partial class MainWindow
         _refreshing = true;
         try
         {
-            if (_deviceService.IsIndependentTransport != _independentMappingsRestored)
+            if (_deviceService.HasLiveMappingTransport != _independentMappingsRestored)
             {
                 TryRestoreIndependentMappings();
             }
@@ -822,7 +822,7 @@ public partial class MainWindow
 
     private void ApplyProfileMappings(ButtonMapping[]? previousMappings)
     {
-        if (_deviceService.IsIndependentTransport)
+        if (_deviceService.HasLiveMappingTransport)
         {
             _deviceService.RestoreIndependentMappings(_mappings);
             return;

@@ -13,9 +13,15 @@
 #define WWC_HARDWARE_ID_MI_00 L"USB\\VID_1038&PID_1332&MI_00"
 #define WWC_HARDWARE_ID_MI_01 L"USB\\VID_1038&PID_1332&MI_01"
 #define WWC_HARDWARE_ID_MI_02 L"USB\\VID_1038&PID_1332&MI_02"
+#define WWC_HARDWARE_ID_WIRED_MI_00 L"USB\\VID_1038&PID_1330&MI_00"
+#define WWC_HARDWARE_ID_WIRED_MI_01 L"USB\\VID_1038&PID_1330&MI_01"
+#define WWC_HARDWARE_ID_WIRED_MI_02 L"USB\\VID_1038&PID_1330&MI_02"
 #define WWC_HID_HARDWARE_ID_MI_00 L"HID\\VID_1038&PID_1332&MI_00"
 #define WWC_HID_HARDWARE_ID_MI_01 L"HID\\VID_1038&PID_1332&MI_01"
 #define WWC_HID_HARDWARE_ID_MI_02 L"HID\\VID_1038&PID_1332&MI_02"
+#define WWC_HID_HARDWARE_ID_WIRED_MI_00 L"HID\\VID_1038&PID_1330&MI_00"
+#define WWC_HID_HARDWARE_ID_WIRED_MI_01 L"HID\\VID_1038&PID_1330&MI_01"
+#define WWC_HID_HARDWARE_ID_WIRED_MI_02 L"HID\\VID_1038&PID_1330&MI_02"
 #define WWC_HID_HARDWARE_ID_VKBD L"HID\\VID_1038&PID_1000&MI_00"
 #define WWC_CONTEXT_SIGNATURE 0x43575757UL
 #define WWC_IO_COOLDOWN_100NS ((LONGLONG)200000)
@@ -1489,10 +1495,13 @@ static BOOLEAN WwcHardwareIdsContainTarget(
     PDEVICE_OBJECT PhysicalDeviceObject,
     ULONG *targetSlot)
 {
-    static const WCHAR *const targetHardwareIds[3] = {
+    static const WCHAR *const targetHardwareIds[6] = {
         WWC_HARDWARE_ID_MI_00,
         WWC_HARDWARE_ID_MI_01,
-        WWC_HARDWARE_ID_MI_02
+        WWC_HARDWARE_ID_MI_02,
+        WWC_HARDWARE_ID_WIRED_MI_00,
+        WWC_HARDWARE_ID_WIRED_MI_01,
+        WWC_HARDWARE_ID_WIRED_MI_02
     };
     ULONG bufferLength = 0;
     ULONG resultLength = 0;
@@ -1539,10 +1548,10 @@ static BOOLEAN WwcHardwareIdsContainTarget(
             hardwareId.Buffer = &buffer[offset];
             hardwareId.Length = (USHORT)(length * sizeof(WCHAR));
             hardwareId.MaximumLength = hardwareId.Length;
-            for (candidate = 0; candidate < 3; ++candidate) {
+            for (candidate = 0; candidate < 6; ++candidate) {
                 RtlInitUnicodeString(&expectedId, targetHardwareIds[candidate]);
                 if (RtlEqualUnicodeString(&hardwareId, &expectedId, TRUE)) {
-                    *targetSlot = candidate;
+                    *targetSlot = candidate % 3;
                     matched = TRUE;
                     break;
                 }
@@ -1563,10 +1572,13 @@ static BOOLEAN WwcHardwareIdsContainHidTarget(
     PDEVICE_OBJECT PhysicalDeviceObject,
     ULONG *targetSlot)
 {
-    static const WCHAR *const targetHardwareIds[WWC_TARGET_SLOT_COUNT] = {
+    static const WCHAR *const targetHardwareIds[7] = {
         WWC_HID_HARDWARE_ID_MI_00,
         WWC_HID_HARDWARE_ID_MI_01,
         WWC_HID_HARDWARE_ID_MI_02,
+        WWC_HID_HARDWARE_ID_WIRED_MI_00,
+        WWC_HID_HARDWARE_ID_WIRED_MI_01,
+        WWC_HID_HARDWARE_ID_WIRED_MI_02,
         WWC_HID_HARDWARE_ID_VKBD
     };
     ULONG bufferLength = 0;
@@ -1612,10 +1624,11 @@ static BOOLEAN WwcHardwareIdsContainHidTarget(
             hardwareId.Buffer = &buffer[offset];
             hardwareId.Length = (USHORT)(length * sizeof(WCHAR));
             hardwareId.MaximumLength = hardwareId.Length;
-            for (candidate = 0; candidate < WWC_TARGET_SLOT_COUNT; ++candidate) {
+            for (candidate = 0; candidate < 7; ++candidate) {
                 RtlInitUnicodeString(&expectedId, targetHardwareIds[candidate]);
                 if (RtlEqualUnicodeString(&hardwareId, &expectedId, TRUE)) {
-                    *targetSlot = candidate;
+                    *targetSlot = candidate < 3 ? candidate
+                        : (candidate == 6 ? WWC_TARGET_SLOT_VKBD : candidate - 3);
                     matched = TRUE;
                     break;
                 }

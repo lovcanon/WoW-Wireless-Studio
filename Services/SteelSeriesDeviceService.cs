@@ -27,6 +27,7 @@ public sealed class SteelSeriesDeviceService : IDisposable
     private WowWirelessControlClient? _independentClient;
     private ButtonMappingSession? _mappingSession;
     private IntPtr _nativeEvent;
+    private uint _nativeKeyDeviceId;
     private bool _disposed;
     private uint? _comListenModeDeviceId;
     private string? _lastError;
@@ -40,6 +41,7 @@ public sealed class SteelSeriesDeviceService : IDisposable
     public string? LastError => _lastError;
     public bool IsNativeTransport => _nativeSession != null;
     public bool IsIndependentTransport => _independentClient != null;
+    public bool HasLiveMappingTransport => _independentClient != null || _nativeSession != null;
 
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
     private static extern bool SetDllDirectory(string? lpPathName);
@@ -1076,6 +1078,17 @@ public sealed class SteelSeriesDeviceService : IDisposable
     {
         if (_nativeSession != null)
         {
+            if (_nativeKeyDeviceId != 0)
+            {
+                try
+                {
+                    _nativeSession.EnableKeyEvents(_nativeKeyDeviceId, false);
+                }
+                catch
+                {
+                }
+            }
+
             try
             {
                 _nativeSession.UnregisterEvent();
@@ -1087,6 +1100,8 @@ public sealed class SteelSeriesDeviceService : IDisposable
             _nativeSession.Dispose();
             _nativeSession = null;
         }
+
+        _nativeKeyDeviceId = 0;
 
         if (_nativeEvent != IntPtr.Zero)
         {
@@ -1123,15 +1138,62 @@ public sealed class SteelSeriesDeviceService : IDisposable
         if (_mappingSession == null)
         {
             _mappingSession = new ButtonMappingSession(Array.Empty<ButtonMapping>());
+            _mappingSession.NativeKeyPump = PumpNativeKeyEvents;
             _mappingSession.Start();
         }
 
         return _mappingSession;
     }
 
+    private IReadOnlyList<ButtonState> PumpNativeKeyEvents()
+    {
+        SteelBusSession? session = _nativeSession;
+        if (session == null)
+        {
+            return Array.Empty<ButtonState>();
+        }
+
+        if (_independentClient != null)
+        {
+            session.DrainKeyEvents();
+            return Array.Empty<ButtonState>();
+        }
+
+        try
+        {
+            session.PumpEvents();
+            foreach (string line in session.DrainFrameTrace())
+            {
+                _mappingSession?.AppendDiagnostic(line);
+            }
+
+            IReadOnlyList<SteelBusKeyEvent> events = session.DrainKeyEvents();
+            if (events.Count == 0)
+            {
+                return Array.Empty<ButtonState>();
+            }
+
+            var states = new List<ButtonState>(events.Count);
+            foreach (SteelBusKeyEvent keyEvent in events)
+            {
+                if (keyEvent.UsagePage == 9 &&
+                    SteelBusProtocol.TryMapVendorUsage(keyEvent.UsageId, out int buttonIndex))
+                {
+                    states.Add(new ButtonState(buttonIndex, keyEvent.IsPress));
+                }
+            }
+
+            return states;
+        }
+        catch
+        {
+            return Array.Empty<ButtonState>();
+        }
+    }
+
     public void StartIndependentMappingSession()
     {
-        if (_independentClient != null)
+        if (HasLiveMappingTransport)
         {
             EnsureMappingSession();
         }
@@ -1209,7 +1271,7 @@ public sealed class SteelSeriesDeviceService : IDisposable
 
     public void RestoreIndependentMappings(IEnumerable<ButtonMapping> mappings)
     {
-        if (_independentClient == null)
+        if (!HasLiveMappingTransport)
         {
             return;
         }

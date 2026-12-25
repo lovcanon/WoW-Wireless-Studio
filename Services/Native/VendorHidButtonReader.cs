@@ -35,9 +35,10 @@ public sealed class VendorHidButtonReader : IDisposable
     private uint _sequence;
     private volatile bool _disposed;
 
-    private VendorHidButtonReader(SafeFileHandle handle)
+    private VendorHidButtonReader(SafeFileHandle handle, string devicePath)
     {
         _handle = handle;
+        DevicePath = devicePath;
         _thread = new Thread(ReadLoop)
         {
             IsBackground = true,
@@ -45,6 +46,8 @@ public sealed class VendorHidButtonReader : IDisposable
         };
         _thread.Start();
     }
+
+    public string DevicePath { get; }
 
     public event Action<IReadOnlyList<ButtonState>>? StatesChanged;
 
@@ -74,7 +77,7 @@ public sealed class VendorHidButtonReader : IDisposable
             throw new Win32Exception(error);
         }
 
-        return new VendorHidButtonReader(handle);
+        return new VendorHidButtonReader(handle, path);
     }
 
     public IReadOnlyList<ButtonState> DrainStates()
@@ -178,14 +181,14 @@ public sealed class VendorHidButtonReader : IDisposable
                 Array.Resize(ref report, (int)bytesRead);
             }
 
-            if (!TryParseReport(report, out IReadOnlyList<ButtonState> states))
-            {
-                continue;
-            }
-
             _rawReports.Enqueue((byte[])report.Clone());
             while (_rawReports.Count > 512 && _rawReports.TryDequeue(out _))
             {
+            }
+
+            if (!TryParseReport(report, out IReadOnlyList<ButtonState> states))
+            {
+                continue;
             }
 
             if (_bitMapOverride is { } bitMap)
