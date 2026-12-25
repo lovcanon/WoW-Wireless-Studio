@@ -7,6 +7,11 @@ NuGet/
 .vs/
 .idea/
 TestResults/
+.build/
+.swiftpm/
+dist/
+linux/wwctl
+linux/wwstudio
 *.user
 *.suo
 *.binlog

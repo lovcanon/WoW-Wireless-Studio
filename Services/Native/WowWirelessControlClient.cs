@@ -151,12 +151,18 @@ public sealed class WowWirelessControlClient : IDisposable
         out byte chargeMode,
         out byte batteryStatus,
         out byte rfMode,
-        out byte rfStatus)
+        out byte rfStatus,
+        out bool rfOk)
     {
         EnsureNotDisposed();
         lock (_gate)
         {
             DrainUntilQuiet();
+            chargeMode = 0;
+            batteryStatus = 0;
+            rfMode = 0;
+            rfStatus = 0;
+            rfOk = false;
             try
             {
                 HidResponse charger = QueryCore(
@@ -171,15 +177,26 @@ public sealed class WowWirelessControlClient : IDisposable
                         "The charger response did not contain a mode/status pair.");
                 }
 
-                HidResponse rf = QueryCore(WowWirelessControlProtocol.SelectorRf);
-                if (!WowWirelessControlProtocol.TryParseStatus(
-                    WowWirelessControlProtocol.SelectorRf,
-                    rf,
-                    out rfMode,
-                    out rfStatus))
+                try
                 {
-                    throw new InvalidDataException(
-                        "The RF response did not contain a mode/status pair.");
+                    HidResponse rf = QueryCore(WowWirelessControlProtocol.SelectorRf);
+                    if (!WowWirelessControlProtocol.TryParseStatus(
+                        WowWirelessControlProtocol.SelectorRf,
+                        rf,
+                        out rfMode,
+                        out rfStatus))
+                    {
+                        throw new InvalidDataException(
+                            "The RF response did not contain a mode/status pair.");
+                    }
+
+                    rfOk = true;
+                }
+                catch (TimeoutException)
+                {
+                    rfMode = 0;
+                    rfStatus = 0;
+                    _invalidated = true;
                 }
             }
             catch

@@ -1,7 +1,7 @@
 # WoW Wireless Studio 中文说明
 
 > 本项目是独立、非官方的非商业桌面工具，不是 OSI 认可的开源项目。
-> 当前源码版本：**v0.8.0-beta**。
+> 当前源码版本：**v0.9.0-beta**。
 
 ## 项目状态
 
@@ -104,6 +104,9 @@ dotnet publish -c Release -r win-x64 --self-contained true `
 | `Views/` | WPF 窗口、通知、托盘设置和鼠标示意图 |
 | `Services/` | COM 设备访问、托盘图标、设置存储 |
 | `Models/` | 设备状态快照和设置模型 |
+| `core/` | macOS/Linux 共用的可移植 C11 协议核心（纯用户态，无需驱动） |
+| `macos/` | macOS 菜单栏应用（SwiftUI + IOKit）、Swift 包源码与测试 |
+| `linux/` | Linux GTK4 图形界面（`wwstudio`）+ `wwctl` 命令行（hidraw + libusb）、Makefile、udev 规则 |
 | `portable/` | 绿色版快捷方式/开机启动助手及说明 |
 | `docs/` | 第三方许可原文、发布检查清单和合规说明 |
 | `tools/` | 公开仓库预检脚本 |
@@ -118,6 +121,7 @@ dotnet publish -c Release -r win-x64 --self-contained true `
 - `THIRD_PARTY_NOTICES.md`：第三方依赖与第三方材料清单
 - `docs/third-party/`：第三方许可与通知原文
 - `PROVENANCE.md`：开发和来源记录
+- `docs/CROSS_PLATFORM_PLAN.md`：macOS/Linux 跨平台方案、协议摘要与真机验证清单
 - `TRADEMARKS.md`：独立性和商标声明
 - `docs/PUBLICATION_CHECKLIST.md`：公开发布前核查清单
 - `docs/LEGAL_REVIEW.md`：供法律审阅的问题清单

@@ -3,7 +3,7 @@
 An independent, unofficial noncommercial desktop control center for the
 SteelSeries World of Warcraft Wireless MMO mouse. This is a **source-available
 project, not an OSI-approved open-source project**. Current source revision:
-**v0.8.0-beta**.
+**v0.9.0-beta**.
 
 中文说明见 [README.zh-CN.md](README.zh-CN.md)。
 
@@ -153,6 +153,9 @@ dotnet publish -c Release -r win-x64 --self-contained true `
 | `Views/` | WPF windows, toast, tray settings, mouse diagram |
 | `Services/` | Device access (COM), tray icon, settings storage |
 | `Models/` | Device snapshot and settings records |
+| `core/` | Portable C11 protocol core shared by macOS/Linux (userspace, no driver) |
+| `macos/` | macOS menu-bar app (SwiftUI + IOKit), Swift package sources and tests |
+| `linux/` | Linux GTK4 GUI (`wwstudio`) + `wwctl` CLI (hidraw + libusb), Makefile, udev rules |
 | `portable/` | Optional shortcut/startup helper and portable end-user notes |
 | `docs/` | Third-party license texts, publication checklist, and governance notes |
 | `tools/` | Public-repository preflight checks |
@@ -167,6 +170,7 @@ dotnet publish -c Release -r win-x64 --self-contained true `
 - `CONTRIBUTING.md` and `CLA.md` — contribution and re-licensing terms
 - `THIRD_PARTY_NOTICES.md` — dependency and vendor material inventory
 - `docs/third-party/` — verbatim third-party license and notice files
+- `docs/CROSS_PLATFORM_PLAN.md` — macOS/Linux architecture, protocol summary, and verification checklist
 - `PROVENANCE.md` — factual source and reverse-engineering record
 - `TRADEMARKS.md` — independence and trademark position
 - `docs/PUBLICATION_CHECKLIST.md` — release hold and pre-publication steps

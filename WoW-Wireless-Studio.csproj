@@ -11,9 +11,10 @@
     <RootNamespace>WoWWirelessStudio</RootNamespace>
     <AssemblyName>WoWWirelessStudio</AssemblyName>
    
-   <Version>0.8.0-beta</Version>
-   <AssemblyVersion>0.8.0.0</AssemblyVersion>
-   <FileVersion>0.8.0.0</FileVersion>
+   <Version>0.9.0-beta</Version>
+   <AssemblyVersion>0.9.0.0</AssemblyVersion>
+   <FileVersion>0.9.0.0</FileVersion>
+   <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <DefaultItemExcludes>$(DefaultItemExcludes);_private/**;tools/**</DefaultItemExcludes>
   </PropertyGroup>
 

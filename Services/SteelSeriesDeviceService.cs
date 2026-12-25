@@ -72,7 +72,6 @@ public sealed class SteelSeriesDeviceService : IDisposable
             _independentClient = WowWirelessControlClient.Open(
                 responseTimeout: TimeSpan.FromMilliseconds(250),
                 drainQuietWindow: TimeSpan.FromMilliseconds(20));
-            _failedPollCount = 0;
             _stablePercent = null;
             _pendingPercent = null;
             _pendingCount = 0;
@@ -263,6 +262,7 @@ public sealed class SteelSeriesDeviceService : IDisposable
 
             if (DateTime.UtcNow - _lastReconnectAttempt < TimeSpan.FromSeconds(3) || !TryConnect())
             {
+                _failedPollCount++;
                 return KeepOrDisconnected("SteelSeries driver is not connected.");
             }
         }
@@ -305,14 +305,15 @@ public sealed class SteelSeriesDeviceService : IDisposable
 
     private DeviceSnapshot ReadIndependentSnapshot()
     {
+        WowWirelessControlClient client = _independentClient!;
         try
         {
-            WowWirelessControlClient client = _independentClient!;
             client.ReadStatusPair(
                 out byte chargeMode,
                 out byte batteryStatus,
                 out byte rfMode,
-                out byte rfStatus);
+                out byte rfStatus,
+                out bool rfOk);
             _failedPollCount = 0;
             var usbMode = DetectUsbMode();
             var snapshot = CreateSnapshot(
@@ -323,9 +324,16 @@ public sealed class SteelSeriesDeviceService : IDisposable
                 rfStatus,
                 usbMode,
                 statusAvailable: true,
-                diagnostic: "Independent WowWirelessControl");
+                diagnostic: rfOk
+                    ? "Independent WowWirelessControl"
+                    : "Independent WowWirelessControl RF frame unavailable.");
             _lastSnapshot = snapshot;
             _lastError = "Independent WowWirelessControl";
+            if (!rfOk)
+            {
+                RecycleIndependentClient(client);
+                TryConnectIndependent();
+            }
             return snapshot;
         }
         catch (Exception ex)
@@ -334,7 +342,29 @@ public sealed class SteelSeriesDeviceService : IDisposable
                 $"Independent WowWirelessControl read failed: " +
                 $"{ex.GetType().Name} - {ex.Message}";
             _failedPollCount++;
+            RecycleIndependentClient(client);
             return KeepOrDisconnected(_lastError);
+        }
+    }
+
+    private void RecycleIndependentClient(WowWirelessControlClient? client)
+    {
+        if (client == null)
+        {
+            return;
+        }
+
+        try
+        {
+            client.Dispose();
+        }
+        catch
+        {
+        }
+
+        if (ReferenceEquals(_independentClient, client))
+        {
+            _independentClient = null;
         }
     }
 

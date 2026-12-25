@@ -10,6 +10,9 @@ internal static class WowWirelessControlClientTests
         QueryDrainsStaleAndReturnsNextResponse();
         QueryRetriesUntilMatchingResponse();
         QueryTimesOutWithoutResponse();
+        StatusPairReturnsBothFrames();
+        StatusPairKeepsChargerWhenRfTimesOut();
+        StatusPairChargerTimeoutThrows();
         WriteSendsExactFrameAndChecksUrbStatus();
         WritePropagatesFailedUrbStatus();
         CallsAreSerialized();
@@ -89,6 +92,103 @@ internal static class WowWirelessControlClientTests
         }
 
         Check(invalidated, "client requires reopen after a timed-out query");
+    }
+
+    private static void StatusPairReturnsBothFrames()
+    {
+        var transport = new FakeTransport();
+        var reader = new FakeReader();
+        using var client = WowWirelessControlClient.CreateForTests(
+            transport,
+            reader,
+            TimeSpan.FromMilliseconds(50),
+            TimeSpan.FromMilliseconds(0));
+        transport.OnQuery = (selector, subselector) =>
+            reader.Enqueue(selector == WowWirelessControlProtocol.SelectorCharger
+                ? Payload(2, 4)
+                : Payload(4, 1));
+
+        client.ReadStatusPair(
+            out byte chargeMode,
+            out byte batteryStatus,
+            out byte rfMode,
+            out byte rfStatus,
+            out bool rfOk);
+
+        Check(chargeMode == 2 && batteryStatus == 4, "status pair charger mode/status");
+        Check(rfOk && rfMode == 4 && rfStatus == 1, "status pair RF mode/status");
+
+        client.ReadStatusPair(out _, out _, out _, out _, out bool secondRfOk);
+        Check(secondRfOk && transport.QueryCount == 4,
+            "status pair keeps the channel usable when both frames arrive");
+    }
+
+    private static void StatusPairKeepsChargerWhenRfTimesOut()
+    {
+        var transport = new FakeTransport();
+        var reader = new FakeReader();
+        using var client = WowWirelessControlClient.CreateForTests(
+            transport,
+            reader,
+            TimeSpan.FromMilliseconds(20),
+            TimeSpan.FromMilliseconds(0));
+        transport.OnQuery = (selector, subselector) =>
+        {
+            if (selector == WowWirelessControlProtocol.SelectorCharger)
+            {
+                reader.Enqueue(Payload(2, 4));
+            }
+        };
+
+        client.ReadStatusPair(
+            out byte chargeMode,
+            out byte batteryStatus,
+            out byte rfMode,
+            out byte rfStatus,
+            out bool rfOk);
+
+        Check(chargeMode == 2 && batteryStatus == 4,
+            "status pair keeps charger data when RF times out");
+        Check(!rfOk && rfMode == 0 && rfStatus == 0,
+            "status pair reports the missing RF frame");
+        Check(transport.QueryCount == 2, "status pair queries charger then RF");
+
+        bool invalidated = false;
+        try
+        {
+            client.ReadStatusPair(out _, out _, out _, out _, out _);
+        }
+        catch (InvalidOperationException)
+        {
+            invalidated = true;
+        }
+
+        Check(invalidated, "status pair requires reopen after an RF timeout");
+    }
+
+    private static void StatusPairChargerTimeoutThrows()
+    {
+        var transport = new FakeTransport();
+        var reader = new FakeReader();
+        using var client = WowWirelessControlClient.CreateForTests(
+            transport,
+            reader,
+            TimeSpan.FromMilliseconds(20),
+            TimeSpan.FromMilliseconds(0));
+
+        bool timedOut = false;
+        try
+        {
+            client.ReadStatusPair(out _, out _, out _, out _, out _);
+        }
+        catch (TimeoutException)
+        {
+            timedOut = true;
+        }
+
+        Check(timedOut, "status pair times out when no charger frame arrives");
+        Check(transport.QueryCount == 1,
+            "status pair does not query RF after a charger timeout");
     }
 
     private static void WriteSendsExactFrameAndChecksUrbStatus()

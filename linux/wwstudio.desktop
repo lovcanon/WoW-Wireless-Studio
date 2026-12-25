@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=WoW Wireless Studio
+Name[zh_CN]=WoW 无线鼠标工作室
+Comment=SteelSeries WoW wireless mouse battery and settings
+Comment[zh_CN]=SteelSeries WoW 无线鼠标电量与设置
+Exec=wwstudio
+Terminal=false
+Categories=Utility;Settings;HardwareSettings;
+Keywords=mouse;battery;steelseries;
