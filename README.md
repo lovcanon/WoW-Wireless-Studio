@@ -37,6 +37,9 @@ project, not an OSI-approved open-source project**. Current source revision:
 - System tray icon with battery level, plus toast alerts for low battery,
   charging start, and full charge
 - CPI (two stages), polling rate, lift-off distance, and in-game mode
+  (disables custom assignments so WoW can bind the extended buttons per
+  character; also enable Game Menu → Interface → Mouse → "Detect World of
+  Warcraft Gaming Mouse" in WoW)
 - Three-view mouse diagram with ten numbered buttons; clicking a numbered
   button highlights and selects it in the mapping list
 - Button remapping with per-button reset and a full reset that clears every
@@ -44,6 +47,12 @@ project, not an OSI-approved open-source project**. Current source revision:
 - Shortcut recorder in the button editor: click **Record shortcut**, then press
   a combination such as `Ctrl+C`; the firmware receives the official
   press/release sequence across every profile layer
+- Button test window (**Test buttons** in the top toolbar): live
+  diagram highlighting for every press, per-button click counters,
+  deliberate double-click vs. suspected switch-fault counting with an
+  adjustable threshold (default 80 ms), scroll up/down counters with
+  reverse-jump detection, and a timestamped event log. Uses Raw Input,
+  so presses are captured even while the window is in the background
 - Optional Desktop / Start Menu shortcuts and "Start with Windows" (minimized
   to the system tray), configurable from the portable helper or in-app
   Settings
@@ -184,8 +193,10 @@ The interface was observed from SteelSeries Engine 2 libraries shipped with
 - `IBusDriver.EnumerateDevices`, `GetDeviceID`
 - `IBusDriver.KKDGetChargerStatus`, `KKDPoolRFStatus`
 - `IBusDriver.SetDeviceEntryDirect`, `ClearDeviceEntry`
-- `IBusDriver.SetWOWBackColor`, `SetWOWLightIntensity`,
-  `SetWOWLightPulsation`, `SetWOWDpi`
+- `IBusDriver.SetListenMode`, `SetNullMapping`
+- `IBusDriver.KKDMouseResolution`, `KKDLedBrightness`,
+  `DiabloLedPulsationSpeed`, `DiabloMouseLiftoffDistance`,
+  `KKDUsbPoolingRate`, `KKDSaveProfileSetting`
 
 These notes are interoperability observations and are not a license to any
 vendor library. See `PROVENANCE.md` for the open questions that must be

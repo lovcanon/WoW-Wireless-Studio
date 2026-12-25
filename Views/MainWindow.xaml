@@ -43,6 +43,7 @@
             </StackPanel>
           </Border>
           <Button x:Name="SettingsButton" Style="{DynamicResource GhostButton}" Content="Settings" Margin="0,0,4,0" Click="TraySettings_Click"/>
+          <Button x:Name="TestButtonsButton" Style="{DynamicResource GhostButton}" Content="Test buttons" Margin="0,0,4,0" Click="TestButtons_Click"/>
           <Button x:Name="RefreshButton" Style="{DynamicResource GhostButton}" Content="Refresh" Margin="0,0,4,0" Click="Refresh_Click"/>
           <Button x:Name="ApplyButton" Style="{DynamicResource PrimaryButton}" Content="Apply settings" Click="Apply_Click"/>
         </StackPanel>
@@ -121,13 +122,16 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
               </Grid.RowDefinitions>
               <Label x:Name="ConnectionLabel" Grid.Row="0" Content="Connection" Padding="0"/>
-              <TextBlock Grid.Row="0" Grid.Column="1" x:Name="ConnectionText" Text="Disconnected" Margin="0,4,0,9" FontWeight="SemiBold"/>
+              <TextBlock Grid.Row="0" Grid.Column="1" x:Name="ConnectionText" Text="Disconnected" Margin="0,0,0,9" FontWeight="SemiBold"/>
               <Label x:Name="RfLabel" Grid.Row="1" Content="RF status" Padding="0"/>
-              <TextBlock Grid.Row="1" Grid.Column="1" x:Name="RfText" Text="No data" Margin="0,4,0,9"/>
-              <Label x:Name="UpdatedLabel" Grid.Row="2" Content="Updated" Padding="0"/>
-              <TextBlock Grid.Row="2" Grid.Column="1" x:Name="UpdatedText" Text="—" Margin="0,4,0,0"/>
+              <TextBlock Grid.Row="1" Grid.Column="1" x:Name="RfText" Text="No data" Margin="0,0,0,9"/>
+              <Label x:Name="CpiStageLabel" Grid.Row="2" Content="Current CPI" Padding="0"/>
+              <TextBlock Grid.Row="2" Grid.Column="1" x:Name="CpiStageText" Text="No data" Margin="0,0,0,9" FontWeight="SemiBold"/>
+              <Label x:Name="UpdatedLabel" Grid.Row="3" Content="Updated" Padding="0"/>
+              <TextBlock Grid.Row="3" Grid.Column="1" x:Name="UpdatedText" Text="—" Margin="0,0,0,0"/>
             </Grid>
 
             <Expander x:Name="RawExpander" Header="Raw data" Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="0,10,0,0">
@@ -176,9 +180,23 @@
             </Grid.ColumnDefinitions>
             <StackPanel Grid.Column="0" Margin="0,0,14,0">
               <Label x:Name="Cpi1Label" Content="CPI stage 1"/>
-              <TextBox x:Name="Cpi1Box" Text="1600" Padding="8,6" Margin="0,6,0,14"/>
+              <ComboBox x:Name="Cpi1Box" SelectedIndex="0" Margin="0,6,0,14" Padding="8,6"
+                        Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}"
+                        BorderBrush="{DynamicResource BorderBrush}">
+                <ComboBoxItem>1600</ComboBoxItem>
+                <ComboBoxItem>2000</ComboBoxItem>
+                <ComboBoxItem>2400</ComboBoxItem>
+                <ComboBoxItem>3200</ComboBoxItem>
+              </ComboBox>
               <Label x:Name="Cpi2Label" Content="CPI stage 2"/>
-              <TextBox x:Name="Cpi2Box" Text="3200" Padding="8,6" Margin="0,6,0,0"/>
+              <ComboBox x:Name="Cpi2Box" SelectedIndex="3" Margin="0,6,0,0" Padding="8,6"
+                        Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}"
+                        BorderBrush="{DynamicResource BorderBrush}">
+                <ComboBoxItem>1600</ComboBoxItem>
+                <ComboBoxItem>2000</ComboBoxItem>
+                <ComboBoxItem>2400</ComboBoxItem>
+                <ComboBoxItem>3200</ComboBoxItem>
+              </ComboBox>
             </StackPanel>
             <StackPanel Grid.Column="1" Margin="14,0,14,0">
               <Label x:Name="PollingLabel" Content="Polling rate (Hz)"/>
@@ -191,23 +209,65 @@
                 <ComboBoxItem>1000</ComboBoxItem>
               </ComboBox>
               <Label x:Name="LiftLabel" Content="Lift-off distance"/>
-              <ComboBox x:Name="LiftBox" SelectedIndex="1" Margin="0,6,0,0" Padding="8,6"
+              <ComboBox x:Name="LiftBox" SelectedIndex="2" Margin="0,6,0,0" Padding="8,6"
                         Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}"
                         BorderBrush="{DynamicResource BorderBrush}">
-                <ComboBoxItem x:Name="LiftLowItem">Low</ComboBoxItem>
-                <ComboBoxItem x:Name="LiftMediumItem">Medium</ComboBoxItem>
+                <ComboBoxItem x:Name="LiftHighestItem">Highest</ComboBoxItem>
                 <ComboBoxItem x:Name="LiftHighItem">High</ComboBoxItem>
+                <ComboBoxItem x:Name="LiftMediumItem">Medium</ComboBoxItem>
+                <ComboBoxItem x:Name="LiftLowItem">Low</ComboBoxItem>
+                <ComboBoxItem x:Name="LiftLowestItem">Lowest</ComboBoxItem>
               </ComboBox>
             </StackPanel>
             <StackPanel Grid.Column="2" Margin="14,0,0,0">
               <Label x:Name="ProfileLabel" Content="Profile"/>
-              <ComboBox x:Name="ProfileBox" SelectedIndex="0" Margin="0,6,0,14" Padding="8,6"
+              <ComboBox x:Name="ProfileBox" SelectedIndex="0" Margin="0,6,0,8" Padding="8,6"
                         Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}"
                         BorderBrush="{DynamicResource BorderBrush}" SelectionChanged="ProfileBox_SelectionChanged">
                 <ComboBoxItem x:Name="ProfileDefaultItem" Tag="Default">Default</ComboBoxItem>
-                <ComboBoxItem x:Name="ProfileOriginalItem" Tag="Original replica" IsEnabled="False">Original replica (planned)</ComboBoxItem>
+                <ComboBoxItem x:Name="ProfileOriginalItem" Tag="Original replica">Original replica</ComboBoxItem>
               </ComboBox>
-              <TextBlock x:Name="SettingsHintText" Foreground="{DynamicResource MutedBrush}" Text="In-game mode is next to the mouse view. Settings are saved locally." TextWrapping="Wrap"/>
+              <Grid Margin="0,0,0,14">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Button Grid.Column="0" x:Name="AddProfileButton" Style="{DynamicResource GhostButton}" Content="Add" FontSize="11" Padding="6,5" Margin="0,0,3,0" Click="AddProfile_Click"/>
+                <Button Grid.Column="1" x:Name="DeleteProfileButton" Style="{DynamicResource GhostButton}" Content="Delete" FontSize="11" Padding="6,5" Margin="3,0,3,0" Click="DeleteProfile_Click"/>
+                <Button Grid.Column="2" x:Name="ExportProfileButton" Style="{DynamicResource GhostButton}" Content="Export" FontSize="11" Padding="6,5" Margin="3,0,3,0" Click="ExportProfiles_Click"/>
+                <Button Grid.Column="3" x:Name="ImportProfileButton" Style="{DynamicResource GhostButton}" Content="Import" FontSize="11" Padding="6,5" Margin="3,0,0,0" Click="ImportProfiles_Click"/>
+              </Grid>
+              <Grid Margin="0,0,0,12">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Margin="0,0,6,0">
+                  <Label x:Name="BrightnessLabel" Content="LED brightness"/>
+                  <ComboBox x:Name="BrightnessBox" SelectedIndex="3" Margin="0,6,0,0" Padding="6,6"
+                            Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}">
+                    <ComboBoxItem>1</ComboBoxItem>
+                    <ComboBoxItem>2</ComboBoxItem>
+                    <ComboBoxItem>3</ComboBoxItem>
+                    <ComboBoxItem>4</ComboBoxItem>
+                  </ComboBox>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Margin="6,0,0,0">
+                  <Label x:Name="PulsationLabel" Content="LED pulse"/>
+                  <ComboBox x:Name="PulsationBox" SelectedIndex="0" Margin="0,6,0,0" Padding="6,6"
+                            Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}">
+                    <ComboBoxItem>1</ComboBoxItem>
+                    <ComboBoxItem>2</ComboBoxItem>
+                    <ComboBoxItem>3</ComboBoxItem>
+                    <ComboBoxItem>4</ComboBoxItem>
+                  </ComboBox>
+                </StackPanel>
+              </Grid>
+              <TextBlock x:Name="SettingsHintText" Foreground="{DynamicResource MutedBrush}" Text="In-game mode (next to the mouse view) disables custom assignments so WoW can bind the extended buttons per character. Settings are saved locally." TextWrapping="Wrap"/>
             </StackPanel>
           </Grid>
         </Border>

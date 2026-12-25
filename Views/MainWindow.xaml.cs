@@ -20,10 +20,18 @@ public partial class MainWindow
     private readonly SteelSeriesDeviceService _deviceService = new();
     private readonly ObservableCollection<ButtonMapping> _mappings = new();
     private readonly DispatcherTimer _statusTimer;
+    private readonly DispatcherTimer _cpiTimer;
     private readonly TrayService _tray = new();
     private ToastWindow? _toast;
     private bool _refreshing;
+    private bool _shutdown;
+    private bool _cpiPollInFlight;
+    private uint _lastCpiStage = uint.MaxValue;
+    private bool _devicePresent;
     private bool _profileReady;
+    private bool _switchingProfile;
+    private string _activeProfile = "Default";
+    private Dictionary<string, MouseSettings> _profiles = new();
     private bool _allowClose;
     private bool _lowBatteryNotified;
     private bool _wasCharging;
@@ -36,12 +44,27 @@ public partial class MainWindow
     private MouseSettings _settings = MouseSettings.Default;
     private DateTime _statusHoldUntil = DateTime.MinValue;
     private string? _lastPresenceMessage;
+    private ButtonTestWindow? _buttonTestWindow;
+    private bool _testWindowPrewarmed;
+    private bool _independentMappingsRestored;
 
     public MainWindow()
     {
         _settings = ProfileStore.Load();
+        if (string.IsNullOrWhiteSpace(_settings.Profile))
+        {
+            _settings = _settings with { Profile = "Default" };
+        }
+        else if (_settings.Profile == "Original replica")
+        {
+            _settings = WithCurrentGlobals(MouseSettings.OriginalReplica);
+        }
+
+        _profiles = ProfileStore.LoadProfiles(_settings);
+        _activeProfile = _settings.Profile;
         Localization.SetLanguage(_settings.Language);
         InitializeComponent();
+        ContentRendered += MainWindow_ContentRendered;
 
         var assembly = Assembly.GetExecutingAssembly();
         var informationalVersion = assembly
@@ -56,23 +79,14 @@ public partial class MainWindow
         Title = $"WoW Wireless Studio {versionStr}";
 
         var savedSettings = _settings;
-        foreach (ComboBoxItem item in ProfileBox.Items)
-        {
-            if (item.Tag is string tag && tag == savedSettings.Profile)
-            {
-                ProfileBox.SelectedItem = item;
-                break;
-            }
-        }
-
-        Cpi1Box.Text = savedSettings.Cpi1.ToString(CultureInfo.InvariantCulture);
-        Cpi2Box.Text = savedSettings.Cpi2.ToString(CultureInfo.InvariantCulture);
-        MouseDiagram.IsInGameMode = savedSettings.InGameMode;
+        RebuildProfileItems();
+        PopulateSettingsUi(savedSettings);
         _profileReady = true;
 
         MouseDiagram.ButtonSelected += OnDiagramButtonSelected;
         AddDefaultMappings();
         ApplySavedMappings();
+        TryRestoreIndependentMappings();
         MappingsGrid.ItemsSource = _mappings;
         MappingsGrid.SelectionChanged += MappingsGrid_SelectionChanged;
 
@@ -92,12 +106,21 @@ public partial class MainWindow
         };
         _statusTimer.Tick += (_, _) => Refresh(isPolling: true);
         _statusTimer.Start();
+        _cpiTimer = new DispatcherTimer(DispatcherPriority.Background)
+        {
+            Interval = TimeSpan.FromMilliseconds(150)
+        };
+        _cpiTimer.Tick += (_, _) => PollCpiStage();
+        _cpiTimer.Start();
         Closing += MainWindow_Closing;
         Loaded += (_, _) => FitToWorkArea();
         Closed += (_, _) =>
         {
+            _shutdown = true;
             _statusTimer.Stop();
+            _cpiTimer.Stop();
             _tray.Dispose();
+            _deviceService.Dispose();
         };
     }
 
@@ -179,20 +202,10 @@ public partial class MainWindow
 
     private void AddDefaultMappings()
     {
-        _mappings.Add(new ButtonMapping(1, "Left click", 1, 1, true));
-        _mappings.Add(new ButtonMapping(2, "Right click", 1, 2, true));
-        _mappings.Add(new ButtonMapping(3, "Middle click", 1, 3, true));
-        _mappings.Add(new ButtonMapping(4, "Back", 1, 4, true));
-        _mappings.Add(new ButtonMapping(5, "Forward", 1, 5, true));
-        _mappings.Add(new ButtonMapping(6, "MMO 6", 7, 0x17, true));
-        _mappings.Add(new ButtonMapping(7, "MMO 7", 7, 0x18, true));
-        _mappings.Add(new ButtonMapping(8, "MMO 8", 7, 0x19, true));
-        _mappings.Add(new ButtonMapping(9, "MMO 9", 7, 0x1A, true));
-        _mappings.Add(new ButtonMapping(10, "MMO 10", 7, 0x1B, true));
-        _mappings.Add(new ButtonMapping(11, "MMO 11", 7, 0x1C, true));
-        _mappings.Add(new ButtonMapping(12, "MMO 12", 7, 0x1D, true));
-        _mappings.Add(new ButtonMapping(13, "MMO 13", 7, 0x1E, true));
-        _mappings.Add(new ButtonMapping(14, "MMO 14", 7, 0x1F, true));
+        foreach (ButtonMapping mapping in DefaultMappings())
+        {
+            _mappings.Add(mapping);
+        }
     }
 
     private void ApplySavedMappings()
@@ -225,6 +238,30 @@ public partial class MainWindow
         }
     }
 
+    private void TryRestoreIndependentMappings()
+    {
+        if (!_deviceService.IsIndependentTransport)
+        {
+            _independentMappingsRestored = false;
+            return;
+        }
+
+        try
+        {
+            _deviceService.StartIndependentMappingSession();
+            if (_settings.Mappings != null && !_settings.InGameMode)
+            {
+                _deviceService.RestoreIndependentMappings(_mappings);
+            }
+
+            _independentMappingsRestored = true;
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = Localization.T("Status.ErrorPrefix") + ex.Message;
+        }
+    }
+
     private void SaveMappings()
     {
         var mappings = new List<SavedMapping>();
@@ -243,25 +280,23 @@ public partial class MainWindow
 
     private ButtonMapping DefaultMappingFor(ButtonMapping mapping)
     {
-        var defaults = new[]
-        {
-            new ButtonMapping(1, "Left click", 1, 1, true),
-            new ButtonMapping(2, "Right click", 1, 2, true),
-            new ButtonMapping(3, "Middle click", 1, 3, true),
-            new ButtonMapping(4, "Back", 1, 4, true),
-            new ButtonMapping(5, "Forward", 1, 5, true),
-            new ButtonMapping(6, "MMO 6", 7, 0x17, true),
-            new ButtonMapping(7, "MMO 7", 7, 0x18, true),
-            new ButtonMapping(8, "MMO 8", 7, 0x19, true),
-            new ButtonMapping(9, "MMO 9", 7, 0x1A, true),
-            new ButtonMapping(10, "MMO 10", 7, 0x1B, true),
-            new ButtonMapping(11, "MMO 11", 7, 0x1C, true),
-            new ButtonMapping(12, "MMO 12", 7, 0x1D, true),
-            new ButtonMapping(13, "MMO 13", 7, 0x1E, true),
-            new ButtonMapping(14, "MMO 14", 7, 0x1F, true)
-        };
+        var defaults = DefaultMappings();
         return defaults.FirstOrDefault(item => item.Index == mapping.Index) ?? mapping;
     }
+
+    private static ButtonMapping[] DefaultMappings() => new[]
+    {
+        new ButtonMapping(1, "Left click", 1, 1, true),
+        new ButtonMapping(2, "Right click", 1, 2, true),
+        new ButtonMapping(3, "Middle click", 1, 3, true),
+        new ButtonMapping(4, "Back", 1, 4, true),
+        new ButtonMapping(5, "Forward", 1, 5, true),
+        new ButtonMapping(6, "MMO 6", 7, 0x23, true),
+        new ButtonMapping(7, "MMO 7", 7, 0x24, true),
+        new ButtonMapping(8, "MMO 8", 7, 0x25, true),
+        new ButtonMapping(9, "MMO 9", 7, 0x26, true),
+        new ButtonMapping(10, "MMO 10", 7, 0x27, true)
+    };
 
     private async void Refresh_Click(object sender, RoutedEventArgs e)
     {
@@ -294,7 +329,50 @@ public partial class MainWindow
         _refreshing = true;
         try
         {
+            if (_deviceService.IsIndependentTransport != _independentMappingsRestored)
+            {
+                TryRestoreIndependentMappings();
+            }
+
+            string? mappingDebug = _deviceService.MappingSessionDebugState;
+            if (mappingDebug != null)
+            {
+                if (_buttonTestWindow == null && _deviceService.IsMappingSessionSuspended)
+                {
+                    _deviceService.ResumeIndependentMappingSession();
+                }
+
+                try
+                {
+                    System.IO.File.WriteAllText(
+                        System.IO.Path.Combine(
+                            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                            "WoWWirelessStudio", "mapping-debug.txt"),
+                        DateTime.Now.ToString("HH:mm:ss.fff") + " " + mappingDebug);
+                }
+                catch
+                {
+                }
+            }
+
+            try
+            {
+                string trace = _deviceService.MappingSessionActionTrace;
+                if (!string.IsNullOrEmpty(trace))
+                {
+                    System.IO.File.AppendAllText(
+                        System.IO.Path.Combine(
+                            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                            "WoWWirelessStudio", "mapping-trace.txt"),
+                        trace);
+                }
+            }
+            catch
+            {
+            }
+
             var snapshot = _deviceService.GetSnapshot();
+            _devicePresent = snapshot.IsDevicePresent;
             BatteryText.Text = snapshot.BatteryLevel;
             ChargingText.Text = snapshot.BatterySubtitle;
             ConnectionText.Text = snapshot.IsDevicePresent
@@ -303,6 +381,7 @@ public partial class MainWindow
             RfText.Text = snapshot.IsDevicePresent
                 ? Localization.DescribeRf(snapshot.RawRfMode, snapshot.RawRfStatus)
                 : Localization.T("Common.NoData");
+            UpdateCpiDisplay(snapshot.IsDevicePresent);
             RawText.Text = snapshot.RawDetail;
             UpdatedText.Text = DateTime.Now.ToString("HH:mm:ss", CultureInfo.CurrentCulture);
             BatteryText.Foreground = (Brush)FindResource(snapshot.BatteryColor + "Brush");
@@ -318,7 +397,9 @@ public partial class MainWindow
             EvaluateNotifications(snapshot);
 
             var presenceMessage = snapshot.IsDevicePresent
-                ? Localization.Format("Status.DeviceDetected", snapshot.DeviceId)
+                ? snapshot.DeviceId == 0
+                    ? Localization.T("Status.DeviceDetectedIndependent")
+                    : Localization.Format("Status.DeviceDetected", snapshot.DeviceId)
                 : Localization.T("Status.DeviceNotDetected");
 
             if (snapshot.Diagnostic != null)
@@ -352,22 +433,41 @@ public partial class MainWindow
 
     private void Apply_Click(object sender, RoutedEventArgs e)
     {
+        if (IsReplicaActive)
+        {
+            return;
+        }
+
         try
         {
+            bool wasInGameMode = _settings.InGameMode;
             var settings = _settings with
             {
-                Cpi1 = ParseUInt(Cpi1Box.Text),
-                Cpi2 = ParseUInt(Cpi2Box.Text),
+                Cpi1 = ParseUInt(((ComboBoxItem)Cpi1Box.SelectedItem).Content.ToString()!),
+                Cpi2 = ParseUInt(((ComboBoxItem)Cpi2Box.SelectedItem).Content.ToString()!),
                 PollingRate = ParseUInt(((ComboBoxItem)PollingBox.SelectedItem).Content.ToString()!),
-                LiftOffDistance = (uint)LiftBox.SelectedIndex,
+                LiftOffDistance = (uint)LiftBox.SelectedIndex + 1,
+                LightIntensity = (uint)BrightnessBox.SelectedIndex + 1,
+                LightPulsation = (uint)PulsationBox.SelectedIndex + 1,
                 InGameMode = MouseDiagram.IsInGameMode,
                 Profile = GetSelectedProfile()
             };
 
-            _deviceService.ApplyDpi(settings.Cpi1);
+            _deviceService.ApplySettings(settings);
             ProfileStore.Save(settings);
             _settings = settings;
-            StatusText.Text = Localization.Format("Status.DpiApplied", settings.Cpi1);
+            if (!IsReplicaActive)
+            {
+                _profiles[_activeProfile] = settings;
+                ProfileStore.SaveProfiles(_profiles);
+            }
+            if (wasInGameMode && !settings.InGameMode)
+            {
+                ApplyProfileMappings(null);
+            }
+            StatusText.Text = settings.InGameMode != wasInGameMode
+                ? Localization.T(settings.InGameMode ? "Status.InGameModeOn" : "Status.InGameModeOff")
+                : Localization.Format("Status.DpiApplied", settings.Cpi1);
             _statusHoldUntil = DateTime.UtcNow.AddSeconds(3);
         }
         catch (Exception ex)
@@ -387,8 +487,52 @@ public partial class MainWindow
         EditMapping(mapping);
     }
 
+    private void TestButtons_Click(object sender, RoutedEventArgs e)
+    {
+        if (_buttonTestWindow is { IsLoaded: true })
+        {
+            _buttonTestWindow.Activate();
+            return;
+        }
+
+        _buttonTestWindow = new ButtonTestWindow(_mappings, _deviceService)
+        {
+            Owner = IsVisible ? this : null
+        };
+        _statusTimer.Stop();
+        _cpiTimer.Stop();
+        _buttonTestWindow.CpiStageChanged += (_, stage) =>
+        {
+            _lastCpiStage = stage;
+            UpdateCpiDisplay();
+            ShowCpiToast(stage);
+        };
+        _buttonTestWindow.Closed += (_, _) =>
+        {
+            _buttonTestWindow = null;
+            _statusTimer.Start();
+            _cpiTimer.Start();
+            Refresh(isPolling: true);
+        };
+        _buttonTestWindow.Show();
+    }
+
     private void EditMapping(ButtonMapping mapping)
     {
+        if (IsReplicaActive)
+        {
+            StatusText.Text = Localization.T("Settings.ReplicaHint");
+            _statusHoldUntil = DateTime.UtcNow.AddSeconds(3);
+            return;
+        }
+
+        if (_settings.InGameMode)
+        {
+            StatusText.Text = Localization.T("Settings.InGameModeEditBlocked");
+            _statusHoldUntil = DateTime.UtcNow.AddSeconds(3);
+            return;
+        }
+
         try
         {
             var dialog = new KeyMappingDialog(mapping) { Owner = IsVisible ? this : null };
@@ -504,17 +648,336 @@ public partial class MainWindow
 
     private void ProfileBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (!_profileReady)
+        if (!_profileReady || _switchingProfile)
         {
             return;
         }
 
-        StatusText.Text = Localization.Format("Status.ProfileChanged", GetSelectedProfile());
-        _statusHoldUntil = DateTime.UtcNow.AddSeconds(3);
+        string target = GetSelectedProfile();
+        if (target != _activeProfile)
+        {
+            SwitchProfile(target);
+        }
     }
 
     private string GetSelectedProfile() =>
         (ProfileBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "Default";
+
+    private void RebuildProfileItems()
+    {
+        _switchingProfile = true;
+        try
+        {
+            while (ProfileBox.Items.Count > 2)
+            {
+                ProfileBox.Items.RemoveAt(1);
+            }
+
+            int insertIndex = 1;
+            foreach (string name in _profiles.Keys
+                .Where(name => name != "Default")
+                .OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase))
+            {
+                ProfileBox.Items.Insert(insertIndex++, new ComboBoxItem
+                {
+                    Tag = name,
+                    Content = name
+                });
+            }
+
+            ProfileBox.SelectedIndex = 0;
+            foreach (ComboBoxItem item in ProfileBox.Items)
+            {
+                if (item.Tag is string tag && tag == _activeProfile)
+                {
+                    ProfileBox.SelectedItem = item;
+                    break;
+                }
+            }
+        }
+        finally
+        {
+            _switchingProfile = false;
+        }
+
+        UpdateProfileButtons();
+    }
+
+    private void UpdateProfileButtons()
+    {
+        bool replica = IsReplicaActive;
+        DeleteProfileButton.IsEnabled = _activeProfile != "Default" && !replica;
+        Cpi1Box.IsEnabled = !replica;
+        Cpi2Box.IsEnabled = !replica;
+        PollingBox.IsEnabled = !replica;
+        LiftBox.IsEnabled = !replica;
+        BrightnessBox.IsEnabled = !replica;
+        PulsationBox.IsEnabled = !replica;
+        ApplyButton.IsEnabled = !replica;
+        EditSelectedButton.IsEnabled = !replica;
+        ResetButton.IsEnabled = !replica;
+        ResetAllButton.IsEnabled = !replica;
+        SettingsHintText.Text = Localization.T(replica ? "Settings.ReplicaHint" : "Settings.Hint");
+    }
+
+    private bool IsReplicaActive => _activeProfile == "Original replica";
+
+    private MouseSettings WithCurrentGlobals(MouseSettings settings) => settings with
+    {
+        TrayDisplay = _settings.TrayDisplay,
+        BatteryAlert = _settings.BatteryAlert,
+        ChargingToast = _settings.ChargingToast,
+        FullToast = _settings.FullToast,
+        Language = _settings.Language
+    };
+
+    private MouseSettings CaptureUiSettings() => _settings with
+    {
+        Cpi1 = Cpi1Box.SelectedItem is ComboBoxItem cpi1Item &&
+            uint.TryParse(cpi1Item.Content?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out uint cpi1)
+                ? cpi1 : _settings.Cpi1,
+        Cpi2 = Cpi2Box.SelectedItem is ComboBoxItem cpi2Item &&
+            uint.TryParse(cpi2Item.Content?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out uint cpi2)
+                ? cpi2 : _settings.Cpi2,
+        PollingRate = PollingBox.SelectedItem is ComboBoxItem pollingItem &&
+            uint.TryParse(pollingItem.Content?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out uint polling)
+                ? polling : _settings.PollingRate,
+        LiftOffDistance = LiftBox.SelectedIndex >= 0
+            ? (uint)LiftBox.SelectedIndex + 1 : _settings.LiftOffDistance,
+        LightIntensity = BrightnessBox.SelectedIndex >= 0
+            ? (uint)BrightnessBox.SelectedIndex + 1 : _settings.LightIntensity,
+        LightPulsation = PulsationBox.SelectedIndex >= 0
+            ? (uint)PulsationBox.SelectedIndex + 1 : _settings.LightPulsation,
+        InGameMode = MouseDiagram.IsInGameMode
+    };
+
+    private void PopulateSettingsUi(MouseSettings settings)
+    {
+        SelectCpiValue(Cpi1Box, settings.Cpi1);
+        SelectCpiValue(Cpi2Box, settings.Cpi2);
+        SelectPollingRate(settings.PollingRate);
+        LiftBox.SelectedIndex = (int)Math.Clamp(settings.LiftOffDistance, 1u, 5u) - 1;
+        BrightnessBox.SelectedIndex = (int)Math.Clamp(settings.LightIntensity, 1u, 4u) - 1;
+        PulsationBox.SelectedIndex = (int)Math.Clamp(settings.LightPulsation, 1u, 4u) - 1;
+        MouseDiagram.IsInGameMode = settings.InGameMode;
+    }
+
+    private void ReloadMappings()
+    {
+        _mappings.Clear();
+        AddDefaultMappings();
+        ApplySavedMappings();
+        MappingsGrid.Items.Refresh();
+    }
+
+    private void SwitchProfile(string name)
+    {
+        if (!IsReplicaActive)
+        {
+            _profiles[_activeProfile] = CaptureUiSettings() with { Profile = _activeProfile };
+        }
+
+        ButtonMapping[] previousMappings = _mappings.ToArray();
+
+        var next = WithCurrentGlobals(name == "Original replica"
+            ? MouseSettings.OriginalReplica
+            : (_profiles.TryGetValue(name, out MouseSettings? stored) ? stored : MouseSettings.Default) with
+            {
+                Profile = name
+            });
+
+        _settings = next;
+        _activeProfile = name;
+        if (!IsReplicaActive)
+        {
+            _profiles[name] = next;
+        }
+
+        PopulateSettingsUi(next);
+        ReloadMappings();
+        ProfileStore.SaveProfiles(_profiles);
+        ProfileStore.Save(next);
+        ApplyProfileToDevice(next, previousMappings);
+        UpdateProfileButtons();
+    }
+
+    private void ApplyProfileToDevice(MouseSettings settings, ButtonMapping[]? previousMappings)
+    {
+        try
+        {
+            _deviceService.ApplySettings(settings);
+            if (!settings.InGameMode)
+            {
+                ApplyProfileMappings(previousMappings);
+            }
+            StatusText.Text = Localization.Format("Status.ProfileApplied", settings.Profile);
+        }
+        catch
+        {
+            StatusText.Text = Localization.Format("Status.ProfileSaved", settings.Profile);
+        }
+
+        _statusHoldUntil = DateTime.UtcNow.AddSeconds(3);
+    }
+
+    private void ApplyProfileMappings(ButtonMapping[]? previousMappings)
+    {
+        if (_deviceService.IsIndependentTransport)
+        {
+            _deviceService.RestoreIndependentMappings(_mappings);
+            return;
+        }
+
+        foreach (ButtonMapping mapping in _mappings)
+        {
+            ButtonMapping? before = previousMappings?.FirstOrDefault(item => item.Index == mapping.Index);
+            if (before == mapping)
+            {
+                continue;
+            }
+
+            if (mapping == DefaultMappingFor(mapping))
+            {
+                _deviceService.ResetMapping(mapping.Index);
+            }
+            else
+            {
+                _deviceService.ApplyMapping(mapping);
+            }
+        }
+    }
+
+    private void AddProfile_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new ProfileNameDialog(_profiles.Keys.ToList()) { Owner = IsVisible ? this : null };
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+
+        string name = dialog.ProfileName;
+        var current = CaptureUiSettings();
+        if (!IsReplicaActive)
+        {
+            _profiles[_activeProfile] = current with { Profile = _activeProfile };
+        }
+
+        _profiles[name] = current with { Profile = name };
+        _settings = _profiles[name];
+        _activeProfile = name;
+        ProfileStore.SaveProfiles(_profiles);
+        ProfileStore.Save(_settings);
+        RebuildProfileItems();
+        StatusText.Text = Localization.Format("Status.ProfileAdded", name);
+        _statusHoldUntil = DateTime.UtcNow.AddSeconds(3);
+    }
+
+    private void DeleteProfile_Click(object sender, RoutedEventArgs e)
+    {
+        if (_activeProfile == "Default" || IsReplicaActive)
+        {
+            return;
+        }
+
+        string removed = _activeProfile;
+        var confirm = MessageBox.Show(
+            Localization.Format("Dialog.DeleteProfile.Message", removed),
+            Localization.T("Dialog.DeleteProfile.Title"),
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+        if (confirm != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        SwitchProfile("Default");
+        _profiles.Remove(removed);
+        ProfileStore.SaveProfiles(_profiles);
+        RebuildProfileItems();
+        StatusText.Text = Localization.Format("Status.ProfileDeleted", removed);
+        _statusHoldUntil = DateTime.UtcNow.AddSeconds(3);
+    }
+
+    private void ExportProfiles_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            FileName = $"WoW-Wireless-Studio-backup-{DateTime.Now:yyyyMMdd}.json",
+            DefaultExt = ".json",
+            Filter = Localization.T("Dialog.JsonFilter")
+        };
+        if (dialog.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        try
+        {
+            var current = CaptureUiSettings() with { Profile = _activeProfile };
+            if (!IsReplicaActive)
+            {
+                _profiles[_activeProfile] = current;
+            }
+
+            ProfileStore.Export(dialog.FileName, current, _profiles);
+            StatusText.Text = Localization.Format("Status.SettingsExported", dialog.FileName);
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = Localization.T("Status.ErrorPrefix") + ex.Message;
+        }
+
+        _statusHoldUntil = DateTime.UtcNow.AddSeconds(3);
+    }
+
+    private void ImportProfiles_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            DefaultExt = ".json",
+            Filter = Localization.T("Dialog.JsonFilter")
+        };
+        if (dialog.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        var confirm = MessageBox.Show(
+            Localization.T("Dialog.ImportBackup.Message"),
+            Localization.T("Dialog.ImportBackup.Title"),
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+        if (confirm != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        try
+        {
+            ButtonMapping[] previousMappings = _mappings.ToArray();
+            var (imported, profiles) = ProfileStore.Import(dialog.FileName);
+            _profiles = profiles;
+            _settings = imported;
+            _activeProfile = imported.Profile;
+            ProfileStore.Save(imported);
+            ProfileStore.SaveProfiles(profiles);
+            Localization.SetLanguage(imported.Language);
+            RebuildProfileItems();
+            PopulateSettingsUi(imported);
+            ReloadMappings();
+            ApplyLanguage();
+            StatusText.Text = Localization.Format("Status.SettingsImported", profiles.Count);
+            ApplyProfileToDevice(imported, previousMappings);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                Localization.T("Status.ErrorPrefix") + ex.Message,
+                Localization.T("Dialog.ImportBackup.Title"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+        }
+    }
 
     private void UpdateBatteryVisuals(DeviceSnapshot snapshot)
     {
@@ -581,8 +1044,20 @@ public partial class MainWindow
         }
     }
 
+    private void UpdateCpiDisplay(bool? devicePresent = null)
+    {
+        bool present = devicePresent ?? _devicePresent;
+        CpiStageText.Text = present && _lastCpiStage is 1 or 2
+            ? Localization.Format(
+                "Link.CpiStageValue",
+                _lastCpiStage,
+                _lastCpiStage == 1 ? _settings.Cpi1 : _settings.Cpi2)
+            : Localization.T("Common.NoData");
+    }
+
     private void UpdateTray(DeviceSnapshot snapshot)
     {
+        UpdateCpiDisplay(snapshot.IsDevicePresent);
         var batteryLabel = snapshot.BatteryReported
             ? snapshot.BatteryLevel
             : snapshot.IsDevicePresent
@@ -607,6 +1082,12 @@ public partial class MainWindow
             default:
                 text = $"WoW Wireless · {batteryLabel} · {chargingLabel}";
                 break;
+        }
+
+        if (snapshot.IsDevicePresent && _lastCpiStage is 1 or 2)
+        {
+            var cpi = _lastCpiStage == 1 ? _settings.Cpi1 : _settings.Cpi2;
+            text += "\n" + Localization.Format("Tray.CpiLine", _lastCpiStage, cpi);
         }
 
         _tray.Update(text, snapshot.BatteryReported ? snapshot.BatteryPercent : null, snapshot.IsCharging, showBattery);
@@ -714,6 +1195,24 @@ public partial class MainWindow
 
     private void ShowToast(string title, string body, int? percent, bool charging)
     {
+        CreateToast().ShowToast(title, body, percent, charging);
+    }
+
+    private void ShowCpiToast(uint stage)
+    {
+        if (stage is not (1 or 2))
+        {
+            return;
+        }
+
+        var cpi = stage == 1 ? _settings.Cpi1 : _settings.Cpi2;
+        CreateToast().ShowCpiToast(
+            Localization.T("Toast.CpiTitle"),
+            Localization.Format("Toast.CpiBody", stage, cpi));
+    }
+
+    private ToastWindow CreateToast()
+    {
         if (_toast != null)
         {
             try
@@ -727,7 +1226,46 @@ public partial class MainWindow
 
         _toast = new ToastWindow();
         _toast.Closed += (_, _) => _toast = null;
-        _toast.ShowToast(title, body, percent, charging);
+        return _toast;
+    }
+
+    private void PollCpiStage()
+    {
+        if (_cpiPollInFlight || _buttonTestWindow != null || _shutdown)
+        {
+            return;
+        }
+
+        _cpiPollInFlight = true;
+        var service = _deviceService;
+        System.Threading.Tasks.Task.Run(() =>
+        {
+            var result = service.ReadCpiLevel();
+            Dispatcher.BeginInvoke(() =>
+            {
+                _cpiPollInFlight = false;
+                if (_shutdown || !result.Ok)
+                {
+                    return;
+                }
+
+                uint stage = result.Level;
+                if (stage is not (1 or 2))
+                {
+                    return;
+                }
+
+                if (stage != _lastCpiStage)
+                {
+                    if (_lastCpiStage != uint.MaxValue)
+                    {
+                        ShowCpiToast(stage);
+                    }
+                    _lastCpiStage = stage;
+                    UpdateCpiDisplay();
+                }
+            });
+        });
     }
 
     private void TraySettings_Click(object sender, RoutedEventArgs e)
@@ -764,6 +1302,38 @@ public partial class MainWindow
         ApplyLanguage();
         StatusText.Text = Localization.Format("Status.SettingsSaved", updated.BatteryAlert);
         _statusHoldUntil = DateTime.UtcNow.AddSeconds(3);
+    }
+
+    private void MainWindow_ContentRendered(object? sender, EventArgs e)
+    {
+        if (_testWindowPrewarmed)
+        {
+            return;
+        }
+
+        _testWindowPrewarmed = true;
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+        {
+            try
+            {
+                var warm = new ButtonTestWindow(_mappings)
+                {
+                    IsPrewarm = true,
+                    WindowStartupLocation = WindowStartupLocation.Manual,
+                    Left = -32000,
+                    Top = -32000,
+                    ShowInTaskbar = false,
+                    ShowActivated = false,
+                    Opacity = 0
+                };
+                warm.Show();
+                warm.UpdateLayout();
+                warm.Close();
+            }
+            catch
+            {
+            }
+        });
     }
 
     private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
@@ -824,6 +1394,8 @@ public partial class MainWindow
         LinkHeaderText.Text = Localization.T("Link.Header");
         ConnectionLabel.Content = Localization.T("Link.Connection");
         RfLabel.Content = Localization.T("Link.RfStatus");
+        CpiStageLabel.Content = Localization.T("Link.CpiStage");
+        UpdateCpiDisplay();
         UpdatedLabel.Content = Localization.T("Link.Updated");
         RawExpander.Header = Localization.T("Link.RawTelemetry");
 
@@ -831,21 +1403,36 @@ public partial class MainWindow
         EditSelectedButton.Content = Localization.T("Mappings.EditSelected");
         ResetButton.Content = Localization.T("Mappings.ResetButton");
         ResetAllButton.Content = Localization.T("Mappings.ResetAll");
+        TestButtonsButton.Content = Localization.T("Mappings.TestButtons");
 
         Cpi1Label.Content = Localization.T("Settings.Cpi1");
         Cpi2Label.Content = Localization.T("Settings.Cpi2");
         PollingLabel.Content = Localization.T("Settings.PollingRate");
         LiftLabel.Content = Localization.T("Settings.LiftOff");
+        BrightnessLabel.Content = Localization.T("Settings.Brightness");
+        PulsationLabel.Content = Localization.T("Settings.Pulsation");
+        LiftHighestItem.Content = Localization.T("Lift.Highest");
         LiftLowItem.Content = Localization.T("Lift.Low");
         LiftMediumItem.Content = Localization.T("Lift.Medium");
         LiftHighItem.Content = Localization.T("Lift.High");
+        LiftLowestItem.Content = Localization.T("Lift.Lowest");
         ProfileLabel.Content = Localization.T("Settings.Profile");
         ProfileDefaultItem.Content = Localization.T("Profile.Default");
         ProfileOriginalItem.Content = Localization.T("Profile.OriginalReplica");
-        SettingsHintText.Text = Localization.T("Settings.Hint");
+        ProfileOriginalItem.ToolTip = Localization.T("Profile.OriginalReplica.Tooltip");
+        AddProfileButton.Content = Localization.T("Profile.Add");
+        DeleteProfileButton.Content = Localization.T("Profile.Delete");
+        ExportProfileButton.Content = Localization.T("Profile.Export");
+        ImportProfileButton.Content = Localization.T("Profile.Import");
+        AddProfileButton.ToolTip = Localization.T("Profile.Add.Tooltip");
+        DeleteProfileButton.ToolTip = Localization.T("Profile.Delete.Tooltip");
+        ExportProfileButton.ToolTip = Localization.T("Profile.Export.Tooltip");
+        ImportProfileButton.ToolTip = Localization.T("Profile.Import.Tooltip");
+        SettingsHintText.Text = Localization.T(IsReplicaActive ? "Settings.ReplicaHint" : "Settings.Hint");
 
         UpdateLanguageButtons();
         MouseDiagram.ApplyLanguage();
+        _buttonTestWindow?.ApplyLanguage();
         _tray.ApplyLanguage();
         MappingsGrid.Items.Refresh();
         _lastPresenceMessage = null;
@@ -868,5 +1455,42 @@ public partial class MainWindow
 
         Style(EnglishButton, !Localization.IsChinese);
         Style(ChineseButton, Localization.IsChinese);
+    }
+
+    private void SelectPollingRate(uint hertz)
+    {
+        for (int index = 0; index < PollingBox.Items.Count; index++)
+        {
+            if (PollingBox.Items[index] is ComboBoxItem item &&
+                uint.TryParse(item.Content?.ToString(), out uint value) &&
+                value == hertz)
+            {
+                PollingBox.SelectedIndex = index;
+                return;
+            }
+        }
+
+        PollingBox.SelectedIndex = 3;
+    }
+
+    private static void SelectCpiValue(ComboBox box, uint value)
+    {
+        var bestIndex = 0;
+        var bestDistance = uint.MaxValue;
+        for (int index = 0; index < box.Items.Count; index++)
+        {
+            if (box.Items[index] is ComboBoxItem item &&
+                uint.TryParse(item.Content?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out uint candidate))
+            {
+                var distance = candidate > value ? candidate - value : value - candidate;
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    bestIndex = index;
+                }
+            }
+        }
+
+        box.SelectedIndex = bestIndex;
     }
 }

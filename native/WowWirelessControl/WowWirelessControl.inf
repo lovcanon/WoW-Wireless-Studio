@@ -1,0 +1,63 @@
+; Independent lower filter for the vendor-defined MI_00, MI_01, and MI_02 interfaces.
+; This draft is not installed, signed, or shipped by the current build.
+; Isolated testing requires test signing and an explicit administrator decision.
+
+[Version]
+Signature="$WINDOWS NT$"
+Class=HIDClass
+ClassGuid={745a17a0-74d3-11d0-b6fe-00a0c90f57da}
+Provider=%ManufacturerName%
+DriverVer=12/16/2026,0.1.0.0
+PnpLockdown=1
+
+[DestinationDirs]
+DefaultDestDir = 12
+
+[Manufacturer]
+%ManufacturerName%=Standard,NTamd64
+
+[Standard.NTamd64]
+%DeviceName%=Controller_Inst, USB\VID_1038&PID_1332&MI_00
+%DeviceName%=Controller_Inst, USB\VID_1038&PID_1332&MI_01
+%DeviceName%=Controller_Inst, USB\VID_1038&PID_1332&MI_02
+
+[Controller_Inst.NT]
+Include=input.inf
+Needs=HID_Inst
+CopyFiles=FilterCopyFiles
+
+[Controller_Inst.NT.HW]
+AddReg=FilterAddReg
+Include=input.inf
+Needs=HID_Inst.NT.HW
+
+[Controller_Inst.NT.Services]
+AddService=WowWirelessControl,,WowWirelessControl_ServiceInstall
+Include=input.inf
+Needs=HID_Inst.NT.Services
+
+[FilterCopyFiles]
+WowWirelessControl.sys
+
+[FilterAddReg]
+HKR,,"LowerFilters",0x00010000,"WowWirelessControl"
+
+[WowWirelessControl_ServiceInstall]
+DisplayName=%ServiceName%
+ServiceType=1
+StartType=3
+ErrorControl=0
+LoadOrderGroup=extended base
+ServiceBinary=%12%\WowWirelessControl.sys
+
+[SourceDisksNames]
+1=%DiskId1%,,,
+
+[SourceDisksFiles]
+WowWirelessControl.sys=1,,,
+
+[Strings]
+ManufacturerName="Independent WoW Wireless Studio contributors"
+DeviceName="WoW Wireless Studio Independent Control Filter"
+ServiceName="Wow Wireless Studio Independent Control Filter"
+DiskId1="WoW Wireless Studio Independent Filter"

@@ -16,9 +16,14 @@
 - 从固件电量档位（`Power0 / Power25 / Power50 / Power75 / Power100`）解码电量百分比、充电状态和 RF 连接状态。
 - 状态区分 Offline / Waiting / Charging / On battery，不显示笼统的 Unknown 占位。
 - 系统托盘图标显示电量，并支持低电量、开始充电、充满电的通知提醒。
-- 调整 CPI（两档）、回报率、离地高度和游戏模式。
+- 调整 CPI（两档）、回报率、离地高度和游戏模式（开启后停用自定义按键映射，
+  改由魔兽世界按角色绑定扩展按键；需同时在游戏内勾选“游戏菜单 → 界面 →
+  鼠标 → 检测魔兽世界游戏鼠标”）。
 - 三视图鼠标示意图包含 10 个编号按键，点击编号会联动右侧按键映射列表。
 - 支持按键重映射、单键重置和完整重置；支持快捷键录制（例如 `Ctrl+C`），但暂不支持定时多步宏。
+- 按键测试窗口（顶部工具栏的“按键测试”按钮）：按下任意按键示意图实时点亮，逐键统计单击次数，
+  区分故意双击与疑似微动故障双击（阈值默认 80 毫秒、可调），滚轮上下计数并检测回跳，
+  附时间戳事件日志。基于 Raw Input 捕获，窗口在后台时也能记录按键。
 - 支持桌面快捷方式、开始菜单快捷方式以及“开机启动并最小化到系统托盘”。
 - 设置保存到 `%LOCALAPPDATA%\WoWWirelessStudio\settings.json`。
 
@@ -135,8 +140,10 @@ dotnet publish -c Release -r win-x64 --self-contained true `
 - `IBusDriver.EnumerateDevices`、`GetDeviceID`
 - `IBusDriver.KKDGetChargerStatus`、`KKDPoolRFStatus`
 - `IBusDriver.SetDeviceEntryDirect`、`ClearDeviceEntry`
-- `IBusDriver.SetWOWBackColor`、`SetWOWLightIntensity`、
-  `SetWOWLightPulsation`、`SetWOWDpi`
+- `IBusDriver.SetListenMode`、`SetNullMapping`
+- `IBusDriver.KKDMouseResolution`、`KKDLedBrightness`、
+  `DiabloLedPulsationSpeed`、`DiabloMouseLiftoffDistance`、
+  `KKDUsbPoolingRate`、`KKDSaveProfileSetting`
 
 这些内容属于互操作性说明，不构成对任何原厂库的授权。详见 `PROVENANCE.md`。
 

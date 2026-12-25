@@ -20,9 +20,8 @@
       </StackPanel>
       <Border Grid.Column="1" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="9" Padding="3">
         <StackPanel Orientation="Horizontal">
-          <Button x:Name="TopViewBtn" Style="{DynamicResource GhostButton}" Content="Top" Padding="14,5" Tag="Top" Click="ViewButton_Click"/>
-          <Button x:Name="LeftViewBtn" Style="{DynamicResource GhostButton}" Content="Left" Padding="14,5" Margin="3,0,0,0" Tag="Left" Click="ViewButton_Click"/>
-          <Button x:Name="RightViewBtn" Style="{DynamicResource GhostButton}" Content="Right" Padding="14,5" Margin="3,0,0,0" Tag="Right" Click="ViewButton_Click"/>
+          <Button x:Name="TopViewBtn" Style="{DynamicResource GhostButton}" Content="Front" Padding="14,5" Tag="Top" Click="ViewButton_Click"/>
+          <Button x:Name="LeftViewBtn" Style="{DynamicResource GhostButton}" Content="Side" Padding="14,5" Margin="3,0,0,0" Tag="Left" Click="ViewButton_Click"/>
         </StackPanel>
       </Border>
     </Grid>
@@ -40,7 +39,7 @@
         </RadialGradientBrush>
       </Border.Background>
       <Grid>
-        <Viewbox x:Name="TopView" Stretch="Uniform" Margin="14">
+        <Viewbox x:Name="TopView" Stretch="Uniform" Margin="14" HorizontalAlignment="Center">
           <Grid Width="180" Height="230">
             <Image x:Name="TopImage" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality">
               <Image.Effect>
@@ -51,7 +50,7 @@
           </Grid>
         </Viewbox>
 
-        <Viewbox x:Name="LeftView" Stretch="Uniform" Margin="14" Visibility="Collapsed">
+        <Viewbox x:Name="LeftView" Stretch="Uniform" Margin="14" Visibility="Collapsed" HorizontalAlignment="Center">
           <Grid Width="235" Height="109">
             <Grid Width="109" Height="235" HorizontalAlignment="Center" VerticalAlignment="Center">
               <Grid.LayoutTransform>
@@ -67,24 +66,8 @@
           </Grid>
         </Viewbox>
 
-        <Viewbox x:Name="RightView" Stretch="Uniform" Margin="14" Visibility="Collapsed">
-          <Grid Width="231" Height="117">
-            <Grid Width="117" Height="231" HorizontalAlignment="Center" VerticalAlignment="Center">
-              <Grid.LayoutTransform>
-                <RotateTransform Angle="90"/>
-              </Grid.LayoutTransform>
-              <Image x:Name="RightImage" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality">
-                <Image.Effect>
-                  <DropShadowEffect BlurRadius="18" ShadowDepth="0" Opacity="0.38" Color="#20D5FF"/>
-                </Image.Effect>
-              </Image>
-              <Canvas x:Name="RightCanvas" Width="117" Height="231" Background="Transparent"/>
-            </Grid>
-          </Grid>
-        </Viewbox>
-
         <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="9,5" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12">
-          <TextBlock x:Name="ViewCaption" Foreground="{DynamicResource MutedBrush}" FontSize="10" Text="TOP VIEW · 5 buttons"/>
+          <TextBlock x:Name="ViewCaption" Foreground="{DynamicResource MutedBrush}" FontSize="10" Text="FRONT VIEW · 6 buttons"/>
         </Border>
       </Grid>
     </Border>

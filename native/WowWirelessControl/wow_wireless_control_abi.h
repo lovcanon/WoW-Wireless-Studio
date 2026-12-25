@@ -1,0 +1,234 @@
+#ifndef WOW_WIRELESS_CONTROL_ABI_H
+#define WOW_WIRELESS_CONTROL_ABI_H
+
+#include <stdint.h>
+
+#define WWC_IOCTL_GET_ABI_VERSION 0x00222000
+#define WWC_IOCTL_SEND_READ_ONLY_FRAME 0x00222004
+#define WWC_IOCTL_SEND_WRITE_FRAME 0x00222008
+#define WWC_IOCTL_GET_LAST_URB_STATUS 0x0022200C
+#define WWC_IOCTL_SEND_LISTEN_MODE_FRAME 0x00222010
+#define WWC_IOCTL_SEND_SAVE_PROFILE_FRAME 0x00222014
+#define WWC_IOCTL_SEND_DRIVER_MODE_FRAME 0x00222018
+#define WWC_IOCTL_SEND_KKD_SETTING_FRAME 0x0022201C
+#define WWC_IOCTL_GET_INPUT_REPORTS 0x00222020
+#define WWC_IOCTL_GET_INPUT_CAPTURE_STATS 0x00222024
+#define WWC_IOCTL_GET_HID_OBSERVATIONS 0x00222028
+#define WWC_IOCTL_GET_HID_OBSERVATION_STATS 0x0022202C
+#define WWC_IOCTL_GET_HID_IOCTL_TRACE 0x00222030
+#define WWC_IOCTL_SET_VENDOR_SUPPRESSION 0x00222034
+#define WWC_IOCTL_SUPPRESSION_HEARTBEAT 0x00222038
+#define WWC_IOCTL_GET_SUPPRESSION_STATE 0x0022203C
+#define WWC_IOCTL_RESET_CONTROL_PIPE 0x00222040
+#define WWC_IOCTL_SET_FIRMWARE_KEY_SUPPRESSION 0x00222044
+#define WWC_IOCTL_FIRMWARE_SUPPRESSION_HEARTBEAT 0x00222048
+#define WWC_IOCTL_GET_FIRMWARE_SUPPRESSION_STATE 0x0022204C
+
+#define WWC_ABI_VERSION 13U
+#define WWC_DEVICE_TYPE 0x00000022U
+#define WWC_FRAME_LENGTH 83U
+#define WWC_DATA_LENGTH 64U
+#define WWC_READ_ONLY_QUERY_LENGTH 32U
+#define WWC_WRITE_PAYLOAD_LENGTH 1U
+#define WWC_LISTEN_MODE_PAYLOAD_LENGTH 8U
+#define WWC_SAVE_PROFILE_PAYLOAD_LENGTH 32U
+#define WWC_DRIVER_MODE_PAYLOAD_LENGTH 32U
+#define WWC_KKD_SETTING_PAYLOAD_LENGTH 32U
+
+#define WWC_REQUEST_TYPE_STATUS 0x22U
+#define WWC_REQUEST_TYPE_PROFILE 0x21U
+#define WWC_REQUEST_TYPE_COMMAND 0x00U
+#define WWC_REQUEST_GET 0x09U
+#define WWC_STATUS_VALUE 0x0200U
+#define WWC_COMMAND_VALUE 0x0300U
+
+#define WWC_WRITE_INDEX_DPI 0x0001U
+#define WWC_WRITE_INDEX_LIGHT_PULSATION 0x0005U
+#define WWC_WRITE_INDEX_LIGHT_INTENSITY 0x0006U
+
+#define WWC_LISTEN_MODE_INDEX 0x0001U
+#define WWC_LISTEN_MODE_REQUEST 0x05U
+#define WWC_SAVE_PROFILE_INDEX 0x0000U
+#define WWC_SAVE_PROFILE_REQUEST 0x09U
+#define WWC_DRIVER_MODE_COMMAND 0x02U
+#define WWC_DRIVER_MODE_VALUE 0x02U
+
+#define WWC_KKD_SETTING_DPI 0x03U
+#define WWC_KKD_SETTING_POLLING_RATE 0x04U
+#define WWC_KKD_SETTING_BRIGHTNESS 0x05U
+#define WWC_KKD_SETTING_PULSATION 0x07U
+#define WWC_KKD_SETTING_LIFT_DISTANCE 0x0BU
+
+#define WWC_INPUT_INTERFACE_COUNT 2U
+#define WWC_INPUT_INTERFACE_MI_01 1U
+#define WWC_INPUT_INTERFACE_MI_02 2U
+#define WWC_INPUT_MAX_REPORT_LENGTH 16U
+#define WWC_INPUT_BATCH_REPORTS 128U
+
+#define WWC_HID_TARGET_MI_00 1U
+#define WWC_HID_TARGET_MI_01 2U
+#define WWC_HID_TARGET_MI_02 3U
+#define WWC_HID_TARGET_VKBD 4U
+#define WWC_HID_MAX_REPORT_LENGTH 32U
+#define WWC_HID_OBSERVATION_BATCH_CAPACITY 128U
+
+#define WWC_SUPPRESSION_ALLOWED_MASK 0xDCU
+#define WWC_SUPPRESSION_TIMEOUT_100NS ((LONGLONG)15000000)
+#define WWC_SUPPRESSION_TIMER_PERIOD_100NS ((LONGLONG)1000000)
+#define WWC_SUPPRESSION_REPORT_ID 0x00U
+#define WWC_SUPPRESSION_REPORT_LENGTH 3U
+#define WWC_SUPPRESSION_BITMAP_OFFSET 1U
+
+#define WWC_FIRMWARE_SUPPRESSION_TIMEOUT_100NS ((LONGLONG)15000000)
+#define WWC_FIRMWARE_RELEASE_GRACE_100NS ((LONGLONG)3000000)
+#define WWC_FIRMWARE_MAX_KEYBOARD_REPORT 9U
+#define WWC_FIRMWARE_KEYBOARD_KEYS 6U
+#define WWC_FIRMWARE_KEYBOARD_MODS 8U
+
+#define WWC_DPI_ENCODED_3200 0x01U
+#define WWC_DPI_ENCODED_2400 0x03U
+#define WWC_DPI_ENCODED_2000 0x04U
+#define WWC_DPI_ENCODED_1600 0x05U
+
+#define WWC_LIGHT_LEVEL_MIN 0x01U
+#define WWC_LIGHT_LEVEL_MAX 0x04U
+
+#define WWC_SELECTOR_FIRMWARE_VERSION 0x10U
+#define WWC_SELECTOR_MODEL_NUMBER 0x11U
+#define WWC_SELECTOR_MOUSE_RESOLUTION 0x13U
+#define WWC_SELECTOR_USB_POLLING_RATE 0x14U
+#define WWC_SELECTOR_LED_BRIGHTNESS 0x15U
+#define WWC_SELECTOR_RESOLUTION_LEVEL 0x16U
+#define WWC_SELECTOR_CHARGER 0x40U
+#define WWC_SELECTOR_RF 0x41U
+
+typedef struct WWC_LAST_URB_STATUS {
+    uint32_t CallStatus;
+    uint32_t IrpStatus;
+    uint32_t UrbStatus;
+    uint32_t Operation;
+    uint32_t CompletionObserved;
+    uint32_t FinalStatus;
+} WWC_LAST_URB_STATUS, *PWWC_LAST_URB_STATUS;
+
+typedef struct WWC_INPUT_REPORT {
+    uint32_t Interface;
+    uint32_t Sequence;
+    uint32_t Length;
+    uint32_t Status;
+    uint8_t Data[WWC_INPUT_MAX_REPORT_LENGTH];
+} WWC_INPUT_REPORT, *PWWC_INPUT_REPORT;
+
+typedef struct WWC_INPUT_REPORT_BATCH {
+    uint32_t Count;
+    uint32_t Reserved;
+    WWC_INPUT_REPORT Reports[WWC_INPUT_BATCH_REPORTS];
+} WWC_INPUT_REPORT_BATCH, *PWWC_INPUT_REPORT_BATCH;
+
+typedef struct WWC_INPUT_CAPTURE_STATS {
+    uint32_t Mi01InternalIoctls;
+    uint32_t Mi02InternalIoctls;
+    uint32_t Mi01UrbTransfers;
+    uint32_t Mi02UrbTransfers;
+    uint32_t Mi01CapturedReports;
+    uint32_t Mi02CapturedReports;
+    uint32_t Mi01CompletionErrors;
+    uint32_t Mi02CompletionErrors;
+    uint32_t Mi01OtherUrbFunctions;
+    uint32_t Mi02OtherUrbFunctions;
+    uint32_t Mi01UrbFunctionHistogram[16];
+    uint32_t Mi02UrbFunctionHistogram[16];
+    uint32_t Mi01MajorFunctionCounts[32];
+    uint32_t Mi02MajorFunctionCounts[32];
+    uint32_t Mi01LastInternalIoctl;
+    uint32_t Mi02LastInternalIoctl;
+    uint32_t Mi01LastReadLength;
+    uint32_t Mi02LastReadLength;
+} WWC_INPUT_CAPTURE_STATS, *PWWC_INPUT_CAPTURE_STATS;
+
+typedef struct WWC_HID_OBSERVATION {
+    uint32_t Target;
+    uint32_t Sequence;
+    uint32_t Length;
+    uint32_t Status;
+    uint32_t MajorFunction;
+    uint32_t SourceStage;
+    uint32_t Reserved[2];
+    uint8_t Data[WWC_HID_MAX_REPORT_LENGTH];
+} WWC_HID_OBSERVATION, *PWWC_HID_OBSERVATION;
+
+typedef struct WWC_HID_OBSERVATION_BATCH {
+    uint32_t Count;
+    uint32_t Reserved;
+    WWC_HID_OBSERVATION Observations[WWC_HID_OBSERVATION_BATCH_CAPACITY];
+} WWC_HID_OBSERVATION_BATCH, *PWWC_HID_OBSERVATION_BATCH;
+
+typedef struct WWC_HID_OBSERVATION_STATS {
+    uint32_t BoundMi00;
+    uint32_t BoundMi01;
+    uint32_t BoundMi02;
+    uint32_t Mi00Reads;
+    uint32_t Mi01Reads;
+    uint32_t Mi02Reads;
+    uint32_t Mi00Captured;
+    uint32_t Mi01Captured;
+    uint32_t Mi02Captured;
+    uint32_t Mi00FailedCompletions;
+    uint32_t Mi01FailedCompletions;
+    uint32_t Mi02FailedCompletions;
+    uint32_t Mi00InternalIoctls;
+    uint32_t Mi01InternalIoctls;
+    uint32_t Mi02InternalIoctls;
+    uint32_t Mi00OtherIrps;
+    uint32_t Mi01OtherIrps;
+    uint32_t Mi02OtherIrps;
+    uint32_t HidRingPushes;
+    uint32_t HidRingReads;
+    uint32_t HidRingCount;
+    uint32_t ReservedCounter;
+} WWC_HID_OBSERVATION_STATS, *PWWC_HID_OBSERVATION_STATS;
+
+#define WWC_HID_IOCTL_TRACE_CAPACITY 64U
+
+typedef struct WWC_HID_IOCTL_TRACE_ENTRY {
+    uint32_t Target;
+    uint32_t Sequence;
+    uint32_t MajorFunction;
+    uint32_t IoControlCode;
+    uint32_t InputBufferLength;
+    uint32_t OutputBufferLength;
+    uint32_t Status;
+    uint32_t Information;
+} WWC_HID_IOCTL_TRACE_ENTRY, *PWWC_HID_IOCTL_TRACE_ENTRY;
+
+typedef struct WWC_HID_IOCTL_TRACE_BATCH {
+    uint32_t Count;
+    uint32_t Reserved;
+    WWC_HID_IOCTL_TRACE_ENTRY Entries[WWC_HID_IOCTL_TRACE_CAPACITY];
+} WWC_HID_IOCTL_TRACE_BATCH, *PWWC_HID_IOCTL_TRACE_BATCH;
+
+typedef struct WWC_VENDOR_SUPPRESSION_REQUEST {
+    uint32_t Enable;
+    uint32_t Mask;
+} WWC_VENDOR_SUPPRESSION_REQUEST, *PWWC_VENDOR_SUPPRESSION_REQUEST;
+
+typedef struct WWC_SUPPRESSION_STATE {
+    uint32_t Enabled;
+    uint32_t Mask;
+    uint32_t Active;
+} WWC_SUPPRESSION_STATE, *PWWC_SUPPRESSION_STATE;
+
+typedef struct WWC_FIRMWARE_SUPPRESSION_REQUEST {
+    uint32_t Enable;
+    uint32_t VendorMask;
+} WWC_FIRMWARE_SUPPRESSION_REQUEST, *PWWC_FIRMWARE_SUPPRESSION_REQUEST;
+
+typedef struct WWC_FIRMWARE_SUPPRESSION_STATE {
+    uint32_t Enabled;
+    uint32_t VendorMask;
+    uint32_t Active;
+    uint32_t SuppressedReports;
+} WWC_FIRMWARE_SUPPRESSION_STATE, *PWWC_FIRMWARE_SUPPRESSION_STATE;
+
+#endif
+

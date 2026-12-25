@@ -26,6 +26,8 @@ public partial class ToastWindow : Window
 
     public void ShowToast(string title, string body, int? percent, bool charging)
     {
+        BatteryIcon.Visibility = Visibility.Visible;
+        CpiIcon.Visibility = Visibility.Collapsed;
         TitleText.Text = title;
         BodyText.Text = body;
 
@@ -41,6 +43,20 @@ public partial class ToastWindow : Window
             TitleText.Text = Localization.Format("Toast.ChargingPrefix", title);
         }
 
+        Present();
+    }
+
+    public void ShowCpiToast(string title, string body)
+    {
+        BatteryIcon.Visibility = Visibility.Collapsed;
+        CpiIcon.Visibility = Visibility.Visible;
+        TitleText.Text = title;
+        BodyText.Text = body;
+        Present();
+    }
+
+    private void Present()
+    {
         Show();
         PositionAboveTaskbar();
         AnimateIn();

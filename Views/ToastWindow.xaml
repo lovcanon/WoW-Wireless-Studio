@@ -16,7 +16,7 @@
         <ColumnDefinition Width="*"/>
       </Grid.ColumnDefinitions>
 
-      <Grid Width="32" Height="30" VerticalAlignment="Center">
+      <Grid x:Name="BatteryIcon" Width="32" Height="30" VerticalAlignment="Center">
         <Border x:Name="BatteryBody" Width="28" Height="15" HorizontalAlignment="Left" VerticalAlignment="Center"
                 BorderBrush="{DynamicResource MutedBrush}" BorderThickness="1.5" CornerRadius="3"/>
         <Border x:Name="BatteryCap" Width="2.5" Height="6" HorizontalAlignment="Right" VerticalAlignment="Center"
@@ -24,6 +24,11 @@
         <Rectangle x:Name="BatteryFill" Width="0" Height="10" HorizontalAlignment="Left" VerticalAlignment="Center"
                    Margin="2.5,0,0,0" RadiusX="1.5" RadiusY="1.5" Fill="{DynamicResource SuccessBrush}"/>
       </Grid>
+      <Border x:Name="CpiIcon" Width="32" Height="30" VerticalAlignment="Center" Visibility="Collapsed"
+              BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1.5" CornerRadius="8">
+        <TextBlock Text="CPI" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"
+                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      </Border>
 
       <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
         <TextBlock x:Name="TitleText" FontSize="14" FontWeight="SemiBold" Text="Battery"/>

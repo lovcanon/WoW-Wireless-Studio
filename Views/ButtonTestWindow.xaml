@@ -1,0 +1,185 @@
+<Window x:Class="WoWWirelessStudio.Views.ButtonTestWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:WoWWirelessStudio.Views"
+        Title="Button test"
+        Icon="pack://application:,,,/assets/branding/app-icon.ico"
+        Width="1120" Height="780" MinWidth="980" MinHeight="660"
+        Background="{DynamicResource BackgroundBrush}"
+        WindowStartupLocation="CenterOwner">
+  <Grid Margin="20">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+
+    <Grid Grid.Row="0" Margin="0,0,0,14">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*"/>
+        <ColumnDefinition Width="Auto"/>
+      </Grid.ColumnDefinitions>
+      <StackPanel>
+        <TextBlock x:Name="HeaderText" FontSize="24" FontWeight="SemiBold" Text="Button test"/>
+        <TextBlock x:Name="InstructionText" Margin="0,5,0,0" Foreground="{DynamicResource MutedBrush}" FontSize="12" TextWrapping="Wrap"
+                   Text="Click each button about 30 times at a normal pace. Fault counter should stay at 0."/>
+      </StackPanel>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+        <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="12,7" Margin="0,0,10,0">
+          <TextBlock x:Name="CoverageText" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" Text="0 / 10 tested"/>
+        </Border>
+        <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="12,7" Margin="0,0,10,0">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock x:Name="DeviceFilterLabel" FontSize="12" Foreground="{DynamicResource MutedBrush}" Text="This mouse only" VerticalAlignment="Center"/>
+            <CheckBox x:Name="DeviceFilterBox" IsChecked="True" Margin="8,0,0,0" VerticalAlignment="Center" Checked="DeviceFilter_Changed" Unchecked="DeviceFilter_Changed"/>
+          </StackPanel>
+        </Border>
+        <Button x:Name="CalibrateButton" Style="{DynamicResource GhostButton}" Content="Calibrate side keys" Padding="14,7" Margin="0,0,10,0" Click="Calibrate_Click"/>
+        <Button x:Name="ResetTestButton" Style="{DynamicResource GhostButton}" Content="Reset" Padding="14,7" Click="ResetTest_Click"/>
+      </StackPanel>
+    </Grid>
+
+    <Grid Grid.Row="1">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="400"/>
+        <ColumnDefinition Width="*"/>
+      </Grid.ColumnDefinitions>
+
+      <Grid Grid.Column="0" Margin="0,0,16,0">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="*"/>
+          <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <views:MouseDiagramView x:Name="TestDiagram" Grid.Row="0"/>
+        <Border Grid.Row="1" Style="{DynamicResource Card}" Padding="16,12" Margin="0,12,0,0">
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" HorizontalAlignment="Center">
+              <TextBlock x:Name="WheelUpLabel" FontSize="11" Foreground="{DynamicResource MutedBrush}" Text="Scroll up" HorizontalAlignment="Center"/>
+              <TextBlock x:Name="WheelUpCount" FontSize="20" FontWeight="SemiBold" Text="0" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" HorizontalAlignment="Center">
+              <TextBlock x:Name="WheelDownLabel" FontSize="11" Foreground="{DynamicResource MutedBrush}" Text="Scroll down" HorizontalAlignment="Center"/>
+              <TextBlock x:Name="WheelDownCount" FontSize="20" FontWeight="SemiBold" Text="0" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+            </StackPanel>
+            <StackPanel Grid.Column="2" HorizontalAlignment="Center">
+              <TextBlock x:Name="WheelJumpLabel" FontSize="11" Foreground="{DynamicResource MutedBrush}" Text="Reverse jumps" HorizontalAlignment="Center"/>
+              <TextBlock x:Name="WheelJumpCount" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource DangerBrush}" Text="0" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+            </StackPanel>
+            <StackPanel Grid.Column="3" HorizontalAlignment="Center">
+              <TextBlock x:Name="CpiLabel" FontSize="11" Foreground="{DynamicResource MutedBrush}" Text="CPI button" HorizontalAlignment="Center"/>
+              <TextBlock x:Name="CpiCount" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" Text="0" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+            </StackPanel>
+          </Grid>
+        </Border>
+      </Grid>
+
+      <Grid Grid.Column="1">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="*"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="210"/>
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Style="{DynamicResource Card}" Background="{DynamicResource PanelBrush}">
+          <Grid>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <TextBlock x:Name="StatsTitle" Grid.Row="0" FontSize="16" FontWeight="SemiBold" Text="Per-button statistics" Margin="0,0,0,10"/>
+            <DataGrid Grid.Row="1" x:Name="StatsGrid" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" IsReadOnly="True" HeadersVisibility="Column" SelectionMode="Single" Background="Transparent" BorderThickness="0" RowBackground="Transparent" Foreground="{DynamicResource TextBrush}" FontSize="12" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource BorderBrush}">
+              <DataGrid.ColumnHeaderStyle>
+                <Style TargetType="DataGridColumnHeader">
+                  <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+                  <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+                  <Setter Property="FontSize" Value="11"/>
+                  <Setter Property="FontWeight" Value="SemiBold"/>
+                  <Setter Property="Padding" Value="6,6"/>
+                  <Setter Property="BorderThickness" Value="0"/>
+                </Style>
+              </DataGrid.ColumnHeaderStyle>
+              <DataGrid.CellStyle>
+                <Style TargetType="DataGridCell">
+                  <Setter Property="Background" Value="Transparent"/>
+                  <Setter Property="BorderThickness" Value="0"/>
+                  <Setter Property="Padding" Value="6,4"/>
+                  <Setter Property="Template">
+                    <Setter.Value>
+                      <ControlTemplate TargetType="DataGridCell">
+                        <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                          <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                      </ControlTemplate>
+                    </Setter.Value>
+                  </Setter>
+                </Style>
+              </DataGrid.CellStyle>
+              <DataGrid.Columns>
+                <DataGridTextColumn x:Name="ColumnButton" Binding="{Binding DisplayName}" Header="Button" Width="1.4*"/>
+                <DataGridTextColumn x:Name="ColumnClicks" Binding="{Binding Clicks}" Header="Clicks" Width="0.7*"/>
+                <DataGridTextColumn x:Name="ColumnDouble" Binding="{Binding DoubleClicks}" Header="Double" Width="0.7*"/>
+                <DataGridTextColumn x:Name="ColumnFaults" Binding="{Binding Faults}" Header="Faults" Width="0.7*">
+                  <DataGridTextColumn.ElementStyle>
+                    <Style TargetType="TextBlock">
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasFaults}" Value="True">
+                          <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+                          <Setter Property="FontWeight" Value="Bold"/>
+                        </DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </DataGridTextColumn.ElementStyle>
+                </DataGridTextColumn>
+                <DataGridTextColumn x:Name="ColumnLastInterval" Binding="{Binding LastIntervalText}" Header="Last gap" Width="0.9*"/>
+                <DataGridTextColumn x:Name="ColumnMinInterval" Binding="{Binding MinIntervalText}" Header="Min gap" Width="0.9*"/>
+                <DataGridTextColumn x:Name="ColumnHold" Binding="{Binding LastHoldText}" Header="Hold" Width="0.8*"/>
+              </DataGrid.Columns>
+            </DataGrid>
+          </Grid>
+        </Border>
+
+        <Border Grid.Row="1" Style="{DynamicResource Card}" Padding="16,12" Margin="0,12,0,12">
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto"/>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="Auto"/>
+              <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="ThresholdLabel" Grid.Column="0" FontSize="12" Foreground="{DynamicResource MutedBrush}" Text="Fault threshold" VerticalAlignment="Center"/>
+            <Slider x:Name="ThresholdSlider" Grid.Column="1" Minimum="30" Maximum="200" Value="80" TickFrequency="10" IsSnapToTickEnabled="True" Margin="14,0" VerticalAlignment="Center" ValueChanged="Threshold_Changed"/>
+            <TextBlock x:Name="ThresholdValue" Grid.Column="2" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" Text="80 ms" VerticalAlignment="Center" MinWidth="52" TextAlignment="Right"/>
+            <Border Grid.Column="3" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="9,4" Margin="14,0,0,0" VerticalAlignment="Center">
+              <TextBlock x:Name="CaptureModeText" FontSize="11" Foreground="{DynamicResource MutedBrush}" Text="Raw Input"/>
+            </Border>
+          </Grid>
+        </Border>
+
+        <Border Grid.Row="2" Style="{DynamicResource Card}">
+          <Grid>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
+              <Button x:Name="EventLogTab" Style="{DynamicResource GhostButton}" Content="Event log" Padding="12,5" FontSize="12" Click="EventLogTab_Click"/>
+              <Button x:Name="RawLogTab" Style="{DynamicResource GhostButton}" Content="Raw HID log" Padding="12,5" FontSize="12" Margin="6,0,0,0" Click="RawLogTab_Click"/>
+            </StackPanel>
+            <ListBox x:Name="EventLog" Grid.Row="2" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource MutedBrush}" FontSize="11" FontFamily="Consolas" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+            <ListBox x:Name="RawLog" Grid.Row="2" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource MutedBrush}" FontSize="10" FontFamily="Consolas" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+          </Grid>
+        </Border>
+      </Grid>
+    </Grid>
+
+    <TextBlock x:Name="FooterHint" Grid.Row="2" Margin="0,12,0,0" Foreground="{DynamicResource MutedBrush}" FontSize="11" TextWrapping="Wrap"
+               Text="Buttons remapped to keyboard keys are matched via the current mapping — avoid touching the keyboard while testing. Disabled buttons produce no OS input and cannot be tested here."/>
+  </Grid>
+</Window>

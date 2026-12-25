@@ -1,0 +1,25 @@
+<Window x:Class="WoWWirelessStudio.Views.ProfileNameDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="New profile"
+        Width="420" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize" ShowInTaskbar="False"
+        Background="{DynamicResource BackgroundBrush}" Foreground="{DynamicResource TextBrush}">
+  <Border Style="{DynamicResource Card}" Margin="16">
+    <StackPanel>
+      <TextBlock x:Name="KickerText" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" Text="NEW PROFILE"/>
+      <TextBlock x:Name="HeadingText" FontSize="22" FontWeight="SemiBold" Margin="0,6,0,0" Text="New profile"/>
+      <TextBlock x:Name="HintText" Foreground="{DynamicResource MutedBrush}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"/>
+
+      <Label x:Name="NameLabel" Content="Profile name" Margin="0,14,0,0" Padding="0"/>
+      <TextBox x:Name="NameBox" Margin="0,6,0,0" Padding="8,6" MaxLength="32"/>
+
+      <TextBlock x:Name="ErrorText" Foreground="{DynamicResource DangerBrush}" FontSize="11" Margin="2,8,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
+
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+        <Button x:Name="CancelButton" Style="{DynamicResource GhostButton}" Content="Cancel" Margin="0,0,8,0" IsCancel="True"/>
+        <Button x:Name="SaveButton" Style="{DynamicResource PrimaryButton}" Content="Save" IsDefault="True" Click="Save_Click"/>
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</Window>

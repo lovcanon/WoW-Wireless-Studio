@@ -100,7 +100,7 @@ public sealed record MouseSettings(
     string BatteryAlert = "20%",
     bool ChargingToast = true,
     bool FullToast = true,
-    int SchemaVersion = 2,
+    int SchemaVersion = 5,
     SavedMapping[]? Mappings = null,
     string Language = "en")
 {
@@ -108,9 +108,9 @@ public sealed record MouseSettings(
         Cpi1: 1600,
         Cpi2: 3200,
         PollingRate: 1000,
-        LiftOffDistance: 2,
-        LightIntensity: 100,
-        LightPulsation: 0,
+        LiftOffDistance: 3,
+        LightIntensity: 4,
+        LightPulsation: 1,
         Red: 0,
         Green: 178,
         Blue: 255,
@@ -120,6 +120,12 @@ public sealed record MouseSettings(
         BatteryAlert: "20%",
         ChargingToast: true,
         FullToast: true);
+
+    public static MouseSettings OriginalReplica { get; } = Default with
+    {
+        Profile = "Original replica",
+        Mappings = null
+    };
 }
 
 public sealed record SavedMapping(
@@ -127,6 +133,11 @@ public sealed record SavedMapping(
     uint TargetUsagePage,
     uint TargetUsageId,
     uint[]? KeySequence = null);
+
+public sealed record SettingsBackup(
+    int SchemaVersion,
+    MouseSettings Settings,
+    Dictionary<string, MouseSettings> Profiles);
 
 public sealed record ButtonMapping(
     int Index,

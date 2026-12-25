@@ -2,8 +2,10 @@ using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 using Microsoft.Win32;
 using WoWWirelessStudio.Models;
+using WoWWirelessStudio.Services.Native;
 
 namespace WoWWirelessStudio.Services;
 
@@ -21,15 +23,23 @@ public sealed class SteelSeriesDeviceService : IDisposable
     private const int LastButtonIndex = 14;
 
     private BSteelLinkLib.BusDriver? _driver;
+    private SteelBusSession? _nativeSession;
+    private WowWirelessControlClient? _independentClient;
+    private ButtonMappingSession? _mappingSession;
+    private IntPtr _nativeEvent;
     private bool _disposed;
+    private uint? _comListenModeDeviceId;
     private string? _lastError;
     private DateTime _lastReconnectAttempt = DateTime.MinValue;
+    private DateTime _nativeRetryAfter = DateTime.MinValue;
     private int? _stablePercent;
     private int? _pendingPercent;
     private int _pendingCount;
     private DeviceSnapshot? _lastSnapshot;
     private int _failedPollCount;
     public string? LastError => _lastError;
+    public bool IsNativeTransport => _nativeSession != null;
+    public bool IsIndependentTransport => _independentClient != null;
 
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
     private static extern bool SetDllDirectory(string? lpPathName);
@@ -41,7 +51,87 @@ public sealed class SteelSeriesDeviceService : IDisposable
             SetDllDirectory(DriversPath);
         }
 
-        TryConnect();
+        if (!TryConnectIndependent())
+        {
+            if (!TryConnectNative())
+            {
+                TryConnect();
+            }
+        }
+    }
+
+    private bool TryConnectIndependent()
+    {
+        if (_independentClient != null)
+        {
+            return true;
+        }
+
+        try
+        {
+            _independentClient = WowWirelessControlClient.Open(
+                responseTimeout: TimeSpan.FromMilliseconds(250),
+                drainQuietWindow: TimeSpan.FromMilliseconds(20));
+            _failedPollCount = 0;
+            _stablePercent = null;
+            _pendingPercent = null;
+            _pendingCount = 0;
+            _lastError = "Independent WowWirelessControl connected";
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _independentClient?.Dispose();
+            _independentClient = null;
+            _lastError =
+                $"Independent WowWirelessControl connect failed: " +
+                $"{ex.GetType().Name} - {ex.Message}";
+            return false;
+        }
+    }
+
+    private bool TryConnectNative()
+    {
+        if (_nativeSession != null)
+        {
+            return true;
+        }
+
+        if (_driver != null || DateTime.UtcNow < _nativeRetryAfter)
+        {
+            return false;
+        }
+
+        SteelBusSession? session = null;
+        try
+        {
+            _nativeEvent = CreateEventW(IntPtr.Zero, true, false, null);
+            if (_nativeEvent == IntPtr.Zero)
+            {
+                return false;
+            }
+
+            session = SteelBusSession.OpenFirst();
+            session.RegisterEvent(_nativeEvent);
+            session.SetWaitEvent(_nativeEvent);
+            _nativeSession = session;
+            session = null;
+            _failedPollCount = 0;
+            _stablePercent = null;
+            _pendingPercent = null;
+            _pendingCount = 0;
+            _nativeRetryAfter = DateTime.MinValue;
+            _lastError = "Native SteelBus connected";
+            return true;
+        }
+        catch (Exception ex)
+        {
+            session?.Dispose();
+            ReleaseNative();
+            _nativeRetryAfter = DateTime.UtcNow.AddSeconds(15);
+            _lastError = $"Native SteelBus connect failed: {ex.GetType().Name} - {ex.Message}";
+            return false;
+        }
     }
 
     // The SteelSeries Engine installer registers the BSteelLink COM class with an
@@ -115,6 +205,7 @@ public sealed class SteelSeriesDeviceService : IDisposable
     private bool TryConnect()
     {
         ReleaseDriver();
+        ReleaseNative();
 
         try
         {
@@ -138,13 +229,38 @@ public sealed class SteelSeriesDeviceService : IDisposable
 
     public bool Reconnect()
     {
-        return TryReconnect();
+        ReleaseIndependent();
+        ReleaseNative();
+        ReleaseDriver();
+        _lastReconnectAttempt = DateTime.UtcNow;
+        _nativeRetryAfter = DateTime.MinValue;
+        return TryConnectIndependent() || TryConnectNative() || TryConnect();
     }
 
     public DeviceSnapshot GetSnapshot()
     {
+        if (_independentClient != null)
+        {
+            return ReadIndependentSnapshot();
+        }
+
+        if (_nativeSession != null)
+        {
+            return ReadNativeSnapshot();
+        }
+
         if (_driver == null)
         {
+            if (TryConnectIndependent())
+            {
+                return ReadIndependentSnapshot();
+            }
+
+            if (TryConnectNative())
+            {
+                return ReadNativeSnapshot();
+            }
+
             if (DateTime.UtcNow - _lastReconnectAttempt < TimeSpan.FromSeconds(3) || !TryConnect())
             {
                 return KeepOrDisconnected("SteelSeries driver is not connected.");
@@ -183,6 +299,124 @@ public sealed class SteelSeriesDeviceService : IDisposable
                 }
             }
 
+            return KeepOrDisconnected(_lastError);
+        }
+    }
+
+    private DeviceSnapshot ReadIndependentSnapshot()
+    {
+        try
+        {
+            WowWirelessControlClient client = _independentClient!;
+            client.ReadStatusPair(
+                out byte chargeMode,
+                out byte batteryStatus,
+                out byte rfMode,
+                out byte rfStatus);
+            _failedPollCount = 0;
+            var usbMode = DetectUsbMode();
+            var snapshot = CreateSnapshot(
+                0,
+                chargeMode,
+                batteryStatus,
+                rfMode,
+                rfStatus,
+                usbMode,
+                statusAvailable: true,
+                diagnostic: "Independent WowWirelessControl");
+            _lastSnapshot = snapshot;
+            _lastError = "Independent WowWirelessControl";
+            return snapshot;
+        }
+        catch (Exception ex)
+        {
+            _lastError =
+                $"Independent WowWirelessControl read failed: " +
+                $"{ex.GetType().Name} - {ex.Message}";
+            _failedPollCount++;
+            return KeepOrDisconnected(_lastError);
+        }
+    }
+
+    private DeviceSnapshot ReadNativeSnapshot()
+    {
+        SteelBusSession session = _nativeSession!;
+        try
+        {
+            uint deviceId = session.EnumerateDeviceId();
+            if (deviceId == 0)
+            {
+                return KeepOrDisconnected("No devices found. Check the USB cable or the wireless receiver.", resetCache: true);
+            }
+
+            bool chargerOk = session.TryWaitForStatus(
+                deviceId,
+                SteelBusProtocol.StatusSelectorCharger,
+                TimeSpan.FromMilliseconds(1200),
+                out byte chargeMode,
+                out byte batteryStatus);
+            bool rfOk = session.TryWaitForStatus(
+                deviceId,
+                SteelBusProtocol.StatusSelectorRf,
+                TimeSpan.FromMilliseconds(1200),
+                out byte rfMode,
+                out byte rfStatus);
+
+            if (!chargerOk && !rfOk)
+            {
+                _failedPollCount++;
+                if (_failedPollCount > 2)
+                {
+                    _nativeRetryAfter = DateTime.UtcNow.AddSeconds(15);
+                    ReleaseNative();
+                    if (TryConnect())
+                    {
+                        return ReadSnapshot(_driver!);
+                    }
+                }
+
+                return KeepOrDisconnected("Native SteelBus status query returned no frame.");
+            }
+
+            _failedPollCount = 0;
+            var usbMode = DetectUsbMode();
+            if (!chargerOk && _lastSnapshot is { IsDevicePresent: true, StatusAvailable: true } previous)
+            {
+                return previous with
+                {
+                    DeviceId = deviceId,
+                    RawRfMode = rfMode,
+                    RawRfStatus = rfStatus,
+                    RfStatus = DescribeRf(rfMode, rfStatus),
+                    Connection = DescribeConnection(previous.RawChargeMode, rfMode, usbMode),
+                    Diagnostic = "Native RF frame received; charger frame unavailable.",
+                    UsbMode = usbMode
+                };
+            }
+
+            var snapshot = CreateSnapshot(
+                deviceId, chargeMode, batteryStatus, rfMode, rfStatus, usbMode,
+                statusAvailable: chargerOk,
+                diagnostic: chargerOk ? "Native SteelBus" : "Native SteelBus charger frame unavailable.");
+            if (chargerOk)
+            {
+                _lastSnapshot = snapshot;
+            }
+            return snapshot;
+        }
+        catch (Exception ex)
+        {
+            _lastError = $"Native SteelBus read failed: {ex.GetType().Name} - {ex.Message}";
+            _failedPollCount++;
+            if (_failedPollCount > 2)
+            {
+                _nativeRetryAfter = DateTime.UtcNow.AddSeconds(15);
+                ReleaseNative();
+                if (TryConnect())
+                {
+                    return ReadSnapshot(_driver!);
+                }
+            }
             return KeepOrDisconnected(_lastError);
         }
     }
@@ -406,6 +640,13 @@ public sealed class SteelSeriesDeviceService : IDisposable
 
     public void ApplySettings(MouseSettings settings)
     {
+        if (_independentClient != null)
+        {
+            ApplyIndependentSettings(settings);
+            return;
+        }
+
+        EnsureComForWrite();
         if (_driver == null)
             throw new InvalidOperationException(Localization.T("Error.DriverNotInitialized"));
 
@@ -413,15 +654,65 @@ public sealed class SteelSeriesDeviceService : IDisposable
         if (deviceCount == 0)
             throw new InvalidOperationException(Localization.T("Error.NoMouse"));
 
+        if (!WowWirelessControlProtocol.TryConvertDpiToFirmware(settings.Cpi1, out byte cpi1) ||
+            !WowWirelessControlProtocol.TryConvertDpiToFirmware(settings.Cpi2, out byte cpi2) ||
+            !WowWirelessControlProtocol.TryConvertPollingToFirmware(settings.PollingRate, out byte polling))
+        {
+            throw new ArgumentOutOfRangeException(nameof(settings));
+        }
+
         uint deviceId = _driver.GetDeviceID(0);
-        _driver.SetWOWDpi(deviceId, settings.Cpi1);
-        _driver.SetWOWBackColor(deviceId, settings.Red, settings.Green, settings.Blue);
-        _driver.SetWOWLightIntensity(deviceId, settings.LightIntensity);
-        _driver.SetWOWLightPulsation(deviceId, settings.LightPulsation);
+        _driver.SetListenMode(deviceId, settings.InGameMode);
+        _comListenModeDeviceId = settings.InGameMode ? deviceId : null;
+        if (settings.InGameMode)
+        {
+            _driver.SetNullMapping(deviceId);
+        }
+
+        Thread.Sleep(50);
+        _driver.KKDMouseResolution[deviceId, 1] = cpi1;
+        Thread.Sleep(50);
+        _driver.KKDMouseResolution[deviceId, 2] = cpi2;
+        Thread.Sleep(50);
+        _driver.KKDLedBrightness[deviceId, 1] = settings.LightIntensity;
+        Thread.Sleep(50);
+        _driver.DiabloLedPulsationSpeed[deviceId, 1] = settings.LightPulsation;
+        Thread.Sleep(50);
+        _driver.KKDLedBrightness[deviceId, 2] = settings.LightIntensity;
+        Thread.Sleep(50);
+        _driver.DiabloLedPulsationSpeed[deviceId, 2] = settings.LightPulsation;
+        Thread.Sleep(50);
+        _driver.DiabloMouseLiftoffDistance[deviceId] = settings.LiftOffDistance;
+        Thread.Sleep(50);
+        _driver.KKDUsbPoolingRate[deviceId] = polling;
+        Thread.Sleep(50);
+        _driver.KKDSaveProfileSetting(deviceId);
+    }
+
+    private void ApplyIndependentSettings(MouseSettings settings)
+    {
+        WowWirelessControlClient client = _independentClient!;
+        client.SetDpi(1, settings.Cpi1);
+        client.SetDpi(2, settings.Cpi2);
+        client.SetPollingRate(settings.PollingRate);
+        client.SetLiftDistance(settings.LiftOffDistance);
+        client.SetBrightness(1, settings.LightIntensity);
+        client.SetPulsation(1, settings.LightPulsation);
+        if (settings.InGameMode)
+        {
+            _mappingSession?.ResetAll();
+        }
     }
 
     public void ApplyMapping(ButtonMapping mapping)
     {
+        if (_independentClient != null)
+        {
+            EnsureMappingSession().UpdateMapping(mapping);
+            return;
+        }
+
+        EnsureComForWrite();
         if (_driver == null)
             throw new InvalidOperationException(Localization.T("Error.DriverNotInitialized"));
 
@@ -507,6 +798,13 @@ public sealed class SteelSeriesDeviceService : IDisposable
 
     public void ResetMapping(int buttonIndex)
     {
+        if (_independentClient != null)
+        {
+            _mappingSession?.ResetMapping(buttonIndex);
+            return;
+        }
+
+        EnsureComForWrite();
         if (_driver == null)
             throw new InvalidOperationException(Localization.T("Error.DriverNotInitialized"));
 
@@ -532,6 +830,13 @@ public sealed class SteelSeriesDeviceService : IDisposable
 
     public (int Cleared, int Failed) ResetAllMappings()
     {
+        if (_independentClient != null)
+        {
+            _mappingSession?.ResetAll();
+            return (10, 0);
+        }
+
+        EnsureComForWrite();
         if (_driver == null)
             throw new InvalidOperationException(Localization.T("Error.DriverNotInitialized"));
 
@@ -572,6 +877,13 @@ public sealed class SteelSeriesDeviceService : IDisposable
 
     public void ApplyDpi(uint cpi)
     {
+        if (_independentClient != null)
+        {
+            _independentClient.SetDpi(1, cpi);
+            return;
+        }
+
+        EnsureComForWrite();
         if (_driver == null)
             throw new InvalidOperationException(Localization.T("Error.DriverNotInitialized"));
 
@@ -579,8 +891,13 @@ public sealed class SteelSeriesDeviceService : IDisposable
         if (deviceCount == 0)
             throw new InvalidOperationException(Localization.T("Error.NoMouse"));
 
+        if (!WowWirelessControlProtocol.TryConvertDpiToFirmware(cpi, out byte encoded))
+        {
+            throw new ArgumentOutOfRangeException(nameof(cpi));
+        }
+
         uint deviceId = _driver.GetDeviceID(0);
-        _driver.SetWOWDpi(deviceId, cpi);
+        _driver.KKDMouseResolution[deviceId, 1] = encoded;
     }
 
     private static DeviceSnapshot Disconnected(string? diagnostic = null) => new(
@@ -689,6 +1006,8 @@ public sealed class SteelSeriesDeviceService : IDisposable
     public void Dispose()
     {
         if (_disposed) return;
+        ReleaseIndependent();
+        ReleaseNative();
         ReleaseDriver();
         SetDllDirectory(null);
         _disposed = true;
@@ -698,6 +1017,19 @@ public sealed class SteelSeriesDeviceService : IDisposable
     {
         if (_driver == null)
             return;
+
+        if (_comListenModeDeviceId is uint listenDeviceId)
+        {
+            try
+            {
+                _driver.SetListenMode(listenDeviceId, false);
+            }
+            catch
+            {
+            }
+
+            _comListenModeDeviceId = null;
+        }
 
         try
         {
@@ -709,4 +1041,191 @@ public sealed class SteelSeriesDeviceService : IDisposable
 
         _driver = null;
     }
+
+    private void ReleaseNative()
+    {
+        if (_nativeSession != null)
+        {
+            try
+            {
+                _nativeSession.UnregisterEvent();
+            }
+            catch
+            {
+            }
+
+            _nativeSession.Dispose();
+            _nativeSession = null;
+        }
+
+        if (_nativeEvent != IntPtr.Zero)
+        {
+            CloseHandle(_nativeEvent);
+            _nativeEvent = IntPtr.Zero;
+        }
+    }
+
+    private void ReleaseIndependent()
+    {
+        ReleaseMappingSession();
+        if (_independentClient == null)
+        {
+            return;
+        }
+
+        _independentClient.Dispose();
+        _independentClient = null;
+    }
+
+    private void ReleaseMappingSession()
+    {
+        if (_mappingSession == null)
+        {
+            return;
+        }
+
+        _mappingSession.Dispose();
+        _mappingSession = null;
+    }
+
+    private ButtonMappingSession EnsureMappingSession()
+    {
+        if (_mappingSession == null)
+        {
+            _mappingSession = new ButtonMappingSession(Array.Empty<ButtonMapping>());
+            _mappingSession.Start();
+        }
+
+        return _mappingSession;
+    }
+
+    public void StartIndependentMappingSession()
+    {
+        if (_independentClient != null)
+        {
+            EnsureMappingSession();
+        }
+    }
+
+    public void SuspendIndependentMappingSession() => _mappingSession?.Suspend();
+
+    public void ResumeIndependentMappingSession() => _mappingSession?.Resume();
+
+    public readonly record struct CpiReadResult(bool Ok, uint Level, string? Error);
+
+    private DateTime _lastCpiReconnect = DateTime.MinValue;
+
+    public CpiReadResult ReadCpiLevel()
+    {
+        var client = _independentClient;
+        if (client == null)
+        {
+            if (DateTime.UtcNow - _lastCpiReconnect < TimeSpan.FromMilliseconds(500))
+            {
+                return new CpiReadResult(false, 0, null);
+            }
+
+            _lastCpiReconnect = DateTime.UtcNow;
+            if (!TryConnectIndependent())
+            {
+                return new CpiReadResult(false, 0, _lastError);
+            }
+
+            client = _independentClient!;
+        }
+
+        try
+        {
+            var response = client.Query(
+                WowWirelessControlProtocol.SelectorResolutionLevel);
+            if (response.IsValid && response.StatusValue == 0)
+            {
+                return new CpiReadResult(true, response.Value, null);
+            }
+
+            return new CpiReadResult(false, 0, null);
+        }
+        catch (Exception ex)
+        {
+            try
+            {
+                client.Dispose();
+            }
+            catch
+            {
+            }
+
+            if (ReferenceEquals(_independentClient, client))
+            {
+                _independentClient = null;
+            }
+
+            return new CpiReadResult(false, 0, ex.Message);
+        }
+    }
+
+    public bool IsMappingSessionSuspended => _mappingSession?.IsSuspended ?? false;
+
+    public string? MappingSessionDebugState => _mappingSession?.DebugState;
+
+    public string MappingSessionActionTrace =>
+        _mappingSession?.DrainActionTrace() ?? string.Empty;
+
+    public IReadOnlyList<ButtonState> DrainVendorButtonMirror() =>
+        _mappingSession?.DrainVendorMirror() ?? Array.Empty<ButtonState>();
+
+    public bool HasLiveMappingSession =>
+        _mappingSession is { IsRunning: true, IsSuspended: false };
+
+    public void RestoreIndependentMappings(IEnumerable<ButtonMapping> mappings)
+    {
+        if (_independentClient == null)
+        {
+            return;
+        }
+
+        ButtonMappingSession session = EnsureMappingSession();
+        foreach (ButtonMapping mapping in mappings)
+        {
+            if (!session.IsPassthrough(mapping.Index, mapping))
+            {
+                session.UpdateMapping(mapping);
+            }
+        }
+    }
+
+    private void EnsureIndependentUnsupported(string capability)
+    {
+        if (_independentClient != null)
+        {
+            throw new NotSupportedException(
+                $"The independent driver does not yet implement {capability}. " +
+                "No vendor COM fallback was used.");
+        }
+    }
+
+    private void EnsureComForWrite()
+    {
+        if (_driver != null)
+        {
+            return;
+        }
+
+        ReleaseNative();
+        ReleaseDriver();
+        if (!TryConnect())
+        {
+            throw new InvalidOperationException(Localization.T("Error.DriverNotInitialized"));
+        }
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern IntPtr CreateEventW(
+        IntPtr eventAttributes,
+        bool manualReset,
+        bool initialState,
+        string? name);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool CloseHandle(IntPtr handle);
 }

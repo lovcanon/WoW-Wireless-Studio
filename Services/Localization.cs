@@ -19,10 +19,19 @@ public static class Localization
         ["Status.Ready"] = ("Ready", "就绪"),
         ["Status.RefreshedAt"] = ("Status refreshed at {0}", "状态已刷新于 {0}"),
         ["Status.DeviceDetected"] = ("Device detected (ID {0})", "已检测到设备（ID {0}）"),
+        ["Status.DeviceDetectedIndependent"] = (
+            "Device detected (independent driver)",
+            "已检测到设备（独立驱动）"),
         ["Status.DeviceNotDetected"] = ("Device not detected", "未检测到设备"),
         ["Status.ErrorPrefix"] = ("Error: ", "错误："),
         ["Status.Selected"] = ("Selected {0} (button {1})", "已选择 {0}（按键 {1}）"),
         ["Status.DpiApplied"] = ("DPI applied ({0}) · settings saved", "DPI 已应用（{0}）· 设置已保存"),
+        ["Status.InGameModeOn"] = (
+            "In-game mode on: custom assignments disabled. Bind the extended buttons in WoW: Game Menu > Interface > Mouse.",
+            "游戏模式已开启：自定义按键映射已停用。请在魔兽世界中绑定扩展按键：游戏菜单 > 界面 > 鼠标。"),
+        ["Status.InGameModeOff"] = (
+            "In-game mode off: button assignments restored.",
+            "游戏模式已关闭：按键映射已恢复。"),
         ["Status.SelectButtonFirst"] = ("Select a button first", "请先选择一个按键"),
         ["Status.MappingApplied"] = ("Button updated: {0} → {1}", "按键已更新：{0} → {1}"),
         ["Status.ButtonReset"] = ("{0} reset to its original function", "{0} 已恢复为原始功能"),
@@ -32,9 +41,16 @@ public static class Localization
         ["Status.AllResetPartial"] = (
             "{0} button mappings reset · {1} could not be cleared",
             "已恢复 {0} 个按键映射 · {1} 个未能清除"),
-        ["Status.ProfileChanged"] = (
-            "Profile: {0} (press Apply settings to save)",
-            "配置：{0}（点击“应用设置”保存）"),
+        ["Status.ProfileApplied"] = (
+            "Profile: {0} · applied and saved",
+            "配置：{0} · 已应用并保存"),
+        ["Status.ProfileSaved"] = (
+            "Profile: {0} · saved locally (mouse not reachable; press Apply settings after connecting)",
+            "配置：{0} · 已保存到本地（鼠标暂不可用，连接后点击“应用设置”）"),
+        ["Status.ProfileAdded"] = ("Profile created: {0}", "已新增配置：{0}"),
+        ["Status.ProfileDeleted"] = ("Profile deleted: {0}", "已删除配置：{0}"),
+        ["Status.SettingsExported"] = ("Backup exported: {0}", "备份已导出：{0}"),
+        ["Status.SettingsImported"] = ("Backup imported · {0} profiles", "备份已导入 · 共 {0} 个配置"),
         ["Status.SettingsSaved"] = (
             "Settings saved · alert {0}",
             "设置已保存 · 低电量提醒 {0}"),
@@ -73,6 +89,8 @@ public static class Localization
         ["Link.Header"] = ("LINK & DEVICE", "连接与设备"),
         ["Link.Connection"] = ("Connection", "连接"),
         ["Link.RfStatus"] = ("RF status", "RF 状态"),
+        ["Link.CpiStage"] = ("Current CPI", "当前 CPI"),
+        ["Link.CpiStageValue"] = ("Stage {0} · {1} CPI", "档位 {0} · {1} CPI"),
         ["Link.Updated"] = ("Updated", "更新时间"),
         ["Link.RawTelemetry"] = ("Raw data", "原始数据"),
         ["Connection.Disconnected"] = ("Disconnected", "未连接"),
@@ -103,6 +121,81 @@ public static class Localization
         ["Mappings.EditSelected"] = ("Edit selected", "编辑所选"),
         ["Mappings.ResetButton"] = ("Reset button", "重置按键"),
         ["Mappings.ResetAll"] = ("Reset all", "全部重置"),
+        ["Mappings.TestButtons"] = ("Test buttons", "按键测试"),
+        ["ButtonTest.Title"] = ("Button test", "按键测试"),
+        ["ButtonTest.DiagramTitle"] = ("Button test", "按键测试"),
+        ["ButtonTest.DiagramHint"] = ("press any button to light it up", "按下任意按键即可点亮"),
+        ["ButtonTest.Instructions"] = (
+            "Click each button about 30 times at a normal pace. The fault counter should stay at 0; 3 or more faults suggest a worn micro switch. Deliberate double-clicks are counted separately.",
+            "以正常节奏将每个按键单击约 30 次。“疑似故障”应保持为 0；出现 3 次及以上则提示微动可能磨损。故意双击会单独计数。"),
+        ["ButtonTest.DeviceFilter"] = ("This mouse only", "仅统计本鼠标"),
+        ["ButtonTest.Reset"] = ("Reset", "重置"),
+        ["ButtonTest.Coverage"] = ("{0} / {1} tested", "已测 {0} / {1}"),
+        ["ButtonTest.WheelUp"] = ("Scroll up", "滚轮上滚"),
+        ["ButtonTest.WheelDown"] = ("Scroll down", "滚轮下滚"),
+        ["ButtonTest.WheelJumps"] = ("Reverse jumps", "回跳次数"),
+        ["ButtonTest.CpiButton"] = ("CPI button", "CPI 键"),
+        ["ButtonTest.CaptureRaw"] = ("Capture: Raw Input", "捕获：系统输入"),
+        ["ButtonTest.CaptureDriver"] = ("Capture: driver (hardware)", "捕获：驱动（硬件真值）"),
+        ["ButtonTest.Log.Cpi"] = ("[{0}] CPI button pressed", "[{0}] CPI 键按下"),
+        ["ButtonTest.Log.Wheel"] = ("[{0}] scroll {1}", "[{0}] 滚轮{1}"),
+        ["ButtonTest.WheelDirUp"] = ("up", "上滚"),
+        ["ButtonTest.WheelDirDown"] = ("down", "下滚"),
+        ["ButtonTest.VendorInferred"] = (
+            "Side-button bit layout is inferred; if a side key lights the wrong number, note it — the layout can be calibrated.",
+            "侧键位图布局为推断值；若侧键点亮了错误编号请记录，可据此校准。"),
+        ["ButtonTest.RawLog"] = ("Raw HID log", "原始报告日志"),
+        ["ButtonTest.Calibrate"] = ("Calibrate side keys", "校准侧键"),
+        ["ButtonTest.CalibrateFinish"] = ("Finish calibration", "完成校准"),
+        ["ButtonTest.CalibratePrompt"] = (
+            "Calibration: press and release side button {0} once.",
+            "校准中：请按下并松开侧键 {0} 一次。"),
+        ["ButtonTest.CalibrateWaiting"] = (
+            "Calibration armed — press each side button once in any order; raw bit positions will be learned.",
+            "校准已开始——按任意顺序把每个侧键各按一次，将自动学习位图。"),
+        ["ButtonTest.CalibrateLearned"] = (
+            "Learned bit {0} → button {1}",
+            "已学习：位 {0} → 按键 {1}"),
+        ["ButtonTest.CalibrateDone"] = (
+            "Calibration saved ({0} keys learned).",
+            "校准已保存（学习了 {0} 个键）。"),
+        ["ButtonTest.CalibrateNone"] = (
+            "No side-button reports seen; calibration unchanged.",
+            "未捕获到侧键报告，校准未更改。"),
+        ["ButtonTest.CpiPollFailed"] = (
+            "CPI stage polling unavailable: {0}",
+            "CPI 档位轮询不可用：{0}"),
+        ["ButtonTest.CpiPollRestored"] = (
+            "CPI stage polling recovered.",
+            "CPI 档位轮询已恢复。"),
+        ["ButtonTest.CpiControlDenied"] = (
+            "CPI control channel unavailable: {0}. If it says access denied, the installed driver is outdated or needs authorization — retrying automatically every 5 s.",
+            "CPI 控制通道不可用：{0}。若提示拒绝访问，说明已装驱动版本过旧或需要授权——每 5 秒自动重试。"),
+        ["ButtonTest.CpiControlRestored"] = (
+            "CPI control channel connected.",
+            "CPI 控制通道已连接。"),
+        ["ButtonTest.StatsTitle"] = ("Per-button statistics", "逐键统计"),
+        ["ButtonTest.Col.Button"] = ("Button", "按键"),
+        ["ButtonTest.Col.Clicks"] = ("Clicks", "单击"),
+        ["ButtonTest.Col.Double"] = ("Double", "故意双击"),
+        ["ButtonTest.Col.Faults"] = ("Faults", "疑似故障"),
+        ["ButtonTest.Col.LastGap"] = ("Last gap", "最近间隔"),
+        ["ButtonTest.Col.MinGap"] = ("Min gap", "最短间隔"),
+        ["ButtonTest.Col.Hold"] = ("Hold", "按住时长"),
+        ["ButtonTest.Threshold"] = ("Fault threshold", "故障判定阈值"),
+        ["ButtonTest.ThresholdValue"] = ("{0} ms", "{0} 毫秒"),
+        ["ButtonTest.LogTitle"] = ("Event log", "事件日志"),
+        ["ButtonTest.Log.Press"] = ("[{0}] {1} press", "[{0}] {1} 按下"),
+        ["ButtonTest.Log.Release"] = ("[{0}] {1} release · held {2:F0} ms", "[{0}] {1} 松开 · 按住 {2:F0} 毫秒"),
+        ["ButtonTest.Log.Double"] = ("[{0}] {1} deliberate double-click · gap {2:F0} ms", "[{0}] {1} 故意双击 · 间隔 {2:F0} 毫秒"),
+        ["ButtonTest.Log.Fault"] = ("[{0}] {1} FAULT double-click · gap {2:F1} ms", "[{0}] {1} 疑似故障双击 · 间隔 {2:F1} 毫秒"),
+        ["ButtonTest.Log.WheelJump"] = ("[{0}] scroll reverse jump", "[{0}] 滚轮回跳"),
+        ["ButtonTest.FooterHint"] = (
+            "Buttons remapped to keyboard keys are matched via the current mapping — avoid touching the keyboard while testing. Disabled buttons produce no OS input and cannot be tested here. Side buttons 4/5 are captured even when the app is in the background. CPI-button detection relies on the firmware reporting its stage back over the control channel.",
+            "被重映射为键盘键的按键按当前映射反查归属——测试期间请勿触碰键盘。被禁用的按键在系统层无输出，此处无法测试。窗口在后台时也能捕获按键。CPI 键检测依赖固件通过控制通道回读档位。"),
+        ["ButtonTest.CaptureFailed"] = (
+            "Input capture failed to start: {0}. Try reopening this window; if it persists, check that no other tool is capturing raw input exclusively.",
+            "输入捕获启动失败：{0}。请尝试重新打开本窗口；若持续失败，请检查是否有其他工具独占了原始输入。"),
         ["Mapping.LeftClick"] = ("Left click", "左键"),
         ["Mapping.RightClick"] = ("Right click", "右键"),
         ["Mapping.MiddleClick"] = ("Middle click", "中键"),
@@ -126,16 +219,28 @@ public static class Localization
             "This sweeps all buttons on all profile layers. Buttons then fall back to their factory functions.",
             "清除鼠标固件中的全部自定义按键映射？\n\n" +
             "这会遍历所有配置层的所有按键，之后按键将回退到出厂功能。"),
+        ["Dialog.DeleteProfile.Title"] = ("Delete profile", "删除配置"),
+        ["Dialog.DeleteProfile.Message"] = (
+            "Delete profile \"{0}\"?\n\n" +
+            "Its saved settings and button mappings are removed from the app, and the mouse switches back to the Default profile.",
+            "删除配置“{0}”？\n\n" +
+            "该配置保存的设置与按键映射将从应用中移除，鼠标会切换回“默认”配置。"),
+        ["Dialog.ImportBackup.Title"] = ("Import backup", "导入备份"),
+        ["Dialog.ImportBackup.Message"] = (
+            "Importing replaces all current profiles and settings with the backup contents.\n\nContinue?",
+            "导入会用备份内容替换当前全部配置与设置。\n\n是否继续？"),
+        ["Dialog.JsonFilter"] = ("JSON files (*.json)|*.json", "JSON 文件 (*.json)|*.json"),
 
         ["Diagram.Title"] = ("Mouse", "鼠标"),
         ["Diagram.Hint"] = ("click a numbered button", "点击编号按键"),
-        ["Diagram.Top"] = ("Top", "主视图"),
-        ["Diagram.Left"] = ("Left", "左视图"),
-        ["Diagram.Right"] = ("Right", "右视图"),
+        ["Diagram.Top"] = ("Front", "正视图"),
+        ["Diagram.Left"] = ("Side", "侧视图"),
         ["Diagram.InGameMode"] = ("In-game mode", "游戏模式"),
-        ["Diagram.Caption.Top"] = ("TOP VIEW · 5 buttons", "主视图 · 5 个按键"),
-        ["Diagram.Caption.Left"] = ("LEFT VIEW · 4 side buttons", "左视图 · 4 个侧键"),
-        ["Diagram.Caption.Right"] = ("RIGHT VIEW · thumb rest", "右视图 · 拇指区"),
+        ["Diagram.InGameMode.Tooltip"] = (
+            "Disables custom button assignments so you can map the extended buttons in-game, per character. In WoW also enable Game Menu > Interface > Mouse > Detect World of Warcraft Gaming Mouse.",
+            "停用自定义按键映射，让游戏内按角色绑定扩展按键。还需在魔兽世界中勾选：游戏菜单 > 界面 > 鼠标 > 检测魔兽世界游戏鼠标。"),
+        ["Diagram.Caption.Top"] = ("FRONT VIEW · 6 buttons", "正视图 · 6 个按键"),
+        ["Diagram.Caption.Left"] = ("SIDE VIEW · 4 side buttons", "侧视图 · 4 个侧键"),
 
         ["Settings.Title"] = ("Settings", "设置"),
         ["Settings.Language"] = ("Language", "界面语言"),
@@ -143,15 +248,56 @@ public static class Localization
         ["Settings.Cpi2"] = ("CPI stage 2", "CPI 档位 2"),
         ["Settings.PollingRate"] = ("Polling rate (Hz)", "回报率 (Hz)"),
         ["Settings.LiftOff"] = ("Lift-off distance", "静默高度"),
+        ["Settings.Brightness"] = ("LED brightness", "灯光亮度"),
+        ["Settings.Pulsation"] = ("LED pulse", "呼吸灯速度"),
         ["Lift.Low"] = ("Low", "低"),
         ["Lift.Medium"] = ("Medium", "中"),
         ["Lift.High"] = ("High", "高"),
+        ["Lift.Highest"] = ("Highest", "最高"),
+        ["Lift.Lowest"] = ("Lowest", "最低"),
         ["Settings.Profile"] = ("Profile", "配置"),
         ["Profile.Default"] = ("Default", "默认"),
-        ["Profile.OriginalReplica"] = ("Original replica (planned)", "原厂复刻（规划中）"),
+        ["Profile.OriginalReplica"] = ("Original replica", "原厂复刻"),
+        ["Profile.OriginalReplica.Tooltip"] = (
+            "Read-only factory preset: CPI 1600/3200 · 1000 Hz · lift 3 · brightness 4 · pulse 1 · factory button functions",
+            "只读出厂预设：CPI 1600/3200 · 1000 Hz · 静默高度 3 · 亮度 4 · 呼吸 1 · 出厂按键功能"),
+        ["Settings.ReplicaHint"] = (
+            "Original replica is a read-only factory preset. Use Add to copy it into an editable profile.",
+            "原厂复刻是只读的出厂预设。点击“新增”可将其复制为可编辑的配置。"),
+        ["Profile.Add"] = ("Add", "新增"),
+        ["Profile.Delete"] = ("Delete", "删除"),
+        ["Profile.Export"] = ("Export", "导出"),
+        ["Profile.Import"] = ("Import", "导入"),
+        ["Profile.Add.Tooltip"] = (
+            "Create a new profile from the current settings",
+            "以当前设置新建一个配置"),
+        ["Profile.Delete.Tooltip"] = ("Delete the current profile", "删除当前配置"),
+        ["Profile.Export.Tooltip"] = (
+            "Back up all profiles to a JSON file",
+            "将全部配置备份为 JSON 文件"),
+        ["Profile.Import.Tooltip"] = (
+            "Restore profiles from a backup file",
+            "从备份文件恢复配置"),
+        ["ProfileDialog.Kicker"] = ("NEW PROFILE", "新增配置"),
+        ["ProfileDialog.Title"] = ("New profile", "新增配置"),
+        ["ProfileDialog.NameLabel"] = ("Profile name", "配置名称"),
+        ["ProfileDialog.Hint"] = (
+            "The new profile starts as a copy of the current settings.",
+            "新配置会复制当前的全部设置。"),
+        ["Error.ProfileEmpty"] = ("Enter a profile name.", "请输入配置名称。"),
+        ["Error.ProfileDuplicate"] = (
+            "A profile with this name already exists.",
+            "已存在同名配置。"),
+        ["Error.ProfileReserved"] = ("This name is reserved.", "该名称为保留名称。"),
+        ["Error.InvalidBackup"] = (
+            "Not a valid WoW Wireless Studio backup file.",
+            "不是有效的 WoW Wireless Studio 备份文件。"),
         ["Settings.Hint"] = (
-            "In-game mode is next to the mouse view. Settings are saved locally.",
-            "游戏模式开关位于鼠标视图旁，设置会保存在本地。"),
+            "In-game mode (next to the mouse view) disables custom assignments so WoW can bind the extended buttons per character. Settings are saved locally.",
+            "游戏模式开关位于鼠标视图旁，开启后停用自定义映射，由魔兽世界按角色绑定扩展按键。设置会保存在本地。"),
+        ["Settings.InGameModeEditBlocked"] = (
+            "In-game mode is on. Turn it off and apply settings before editing button assignments.",
+            "游戏模式已开启。请先关闭游戏模式并应用设置，再编辑按键映射。"),
         ["Settings.ShowInTray"] = ("Show in tray", "托盘显示内容"),
         ["Settings.Tray.BatteryCharging"] = (
             "Battery % and charging state",
@@ -189,6 +335,7 @@ public static class Localization
         ["Tray.Exit"] = ("Exit", "退出"),
         ["Tray.StillRunning"] = ("Still running in the system tray.", "仍在系统托盘中运行。"),
         ["Tray.BatteryPending"] = ("battery pending", "电量读取中"),
+        ["Tray.CpiLine"] = ("CPI stage {0} · {1}", "CPI 档位 {0} · {1}"),
         ["Tray.NoMouse"] = ("no mouse", "未检测到鼠标"),
         ["Tray.Waiting"] = ("waiting", "等待中"),
         ["Tray.Charging"] = ("charging", "充电中"),
@@ -201,6 +348,8 @@ public static class Localization
         ["Toast.BatteryFullBody"] = ("Mouse battery is at {0}", "鼠标电量已达到 {0}"),
         ["Toast.LowBatteryTitle"] = ("Low battery", "低电量"),
         ["Toast.LowBatteryBody"] = ("Mouse battery dropped to {0}", "鼠标电量已降至 {0}"),
+        ["Toast.CpiTitle"] = ("CPI stage switched", "CPI 档位已切换"),
+        ["Toast.CpiBody"] = ("Stage {0} · {1} CPI", "当前档位 {0} · {1} CPI"),
         ["Toast.PreviewLowBody"] = ("Preview · mouse battery at 20%", "预览 · 鼠标电量 20%"),
         ["Toast.ChargingPrefix"] = ("Charging · {0}", "充电中 · {0}"),
 
