@@ -7,7 +7,7 @@ Signature="$WINDOWS NT$"
 Class=HIDClass
 ClassGuid={745a17a0-74d3-11d0-b6fe-00a0c90f57da}
 Provider=%ManufacturerName%
-DriverVer=12/25/2026,0.2.0.0
+DriverVer=12/16/2026,0.1.0.0
 PnpLockdown=1
 
 [DestinationDirs]
@@ -20,7 +20,6 @@ DefaultDestDir = 12
 %DeviceName%=Controller_Inst, USB\VID_1038&PID_1332&MI_00
 %DeviceName%=Controller_Inst, USB\VID_1038&PID_1332&MI_01
 %DeviceName%=Controller_Inst, USB\VID_1038&PID_1332&MI_02
-%DeviceName%=Controller_Inst, USB\VID_1038&PID_1330&MI_02
 
 [Controller_Inst.NT]
 Include=input.inf

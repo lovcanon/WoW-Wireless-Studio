@@ -1,6 +1,4 @@
 using System;
-using System.Collections.Concurrent;
-using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -22,11 +20,6 @@ public sealed class SteelBusSession : IDisposable
     private const int ErrorNoMoreItems = 259;
 
     private readonly SafeFileHandle _handle;
-    private readonly object _queryGate = new();
-    private readonly ConcurrentQueue<byte[]> _responseFrames = new();
-    private readonly ConcurrentQueue<SteelBusKeyEvent> _keyEvents = new();
-    private readonly ConcurrentQueue<string> _frameTrace = new();
-    private readonly HashSet<uint> _tracedRecordTypes = new();
 
     private SteelBusSession(SafeFileHandle handle)
     {
@@ -85,79 +78,7 @@ public sealed class SteelBusSession : IDisposable
 
     public byte[] QueryEvent()
     {
-        lock (_queryGate)
-        {
-            byte[] frame = Ioctl(SteelBusProtocol.IoctlQueryEvent, Array.Empty<byte>(), 80);
-            DispatchFrame(frame);
-            return frame;
-        }
-    }
-
-    public void PumpEvents()
-    {
-        for (int i = 0; i < 16; i++)
-        {
-            if (QueryEvent().Length == 0)
-            {
-                return;
-            }
-        }
-    }
-
-    public IReadOnlyList<SteelBusKeyEvent> DrainKeyEvents()
-    {
-        var drained = new List<SteelBusKeyEvent>();
-        while (_keyEvents.TryDequeue(out SteelBusKeyEvent keyEvent))
-        {
-            drained.Add(keyEvent);
-        }
-
-        return drained;
-    }
-
-    public IReadOnlyList<string> DrainFrameTrace()
-    {
-        var drained = new List<string>();
-        while (_frameTrace.TryDequeue(out string? line))
-        {
-            drained.Add(line);
-        }
-
-        return drained;
-    }
-
-    private void DispatchFrame(byte[] frame)
-    {
-        if (frame.Length != SteelBusProtocol.EventBufferLength)
-        {
-            return;
-        }
-
-        uint recordType = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(
-            frame.AsSpan(0, 4));
-        if (_tracedRecordTypes.Add(recordType))
-        {
-            _frameTrace.Enqueue(
-                $"steelbus frame type=0x{recordType:X} head={Convert.ToHexString(frame, 0, 16)}");
-        }
-
-        if (SteelBusProtocol.TryParseKeyEvent(frame, out SteelBusKeyEvent keyEvent))
-        {
-            _keyEvents.Enqueue(keyEvent);
-            while (_keyEvents.Count > 512 && _keyEvents.TryDequeue(out _))
-            {
-            }
-
-            return;
-        }
-
-        if (SteelBusProtocol.TryParseStatusFrame(frame, out _, out _))
-        {
-            _responseFrames.Enqueue(frame);
-            while (_responseFrames.Count > 64 && _responseFrames.TryDequeue(out _))
-            {
-            }
-        }
+        return Ioctl(SteelBusProtocol.IoctlQueryEvent, Array.Empty<byte>(), 80);
     }
 
     public void RegisterEvent(IntPtr win32EventHandle)
@@ -180,17 +101,6 @@ public sealed class SteelBusSession : IDisposable
     {
         byte[] frame = SteelBusProtocol.BuildStatusQuery(deviceId, selector);
         Ioctl(SteelBusProtocol.IoctlSendControlTransfer, frame, 0);
-    }
-
-    public void EnableKeyEvents(uint deviceId, bool enable = true)
-    {
-        byte[] payload = new byte[5];
-        BitConverter.GetBytes(deviceId).CopyTo(payload, 0);
-        payload[4] = 0;
-        Ioctl(SteelBusProtocol.IoctlSetListen, payload, 0);
-        Ioctl(SteelBusProtocol.IoctlSetRaw, payload, 0);
-        payload[4] = enable ? (byte)1 : (byte)0;
-        Ioctl(SteelBusProtocol.IoctlSetMeasure, payload, 0);
     }
 
     public void SendSettingQuery(uint deviceId, byte selector, byte subSelector = 0)
@@ -279,9 +189,12 @@ public sealed class SteelBusSession : IDisposable
 
     private void DrainQueuedEvents()
     {
-        PumpEvents();
-        while (_responseFrames.TryDequeue(out _))
+        for (int i = 0; i < 16; i++)
         {
+            if (QueryEvent().Length == 0)
+            {
+                return;
+            }
         }
     }
 
@@ -303,24 +216,19 @@ public sealed class SteelBusSession : IDisposable
         mode = 0;
         status = 0;
         DateTime deadline = DateTime.UtcNow + timeout;
-        while (true)
+        while (DateTime.UtcNow <= deadline)
         {
-            PumpEvents();
-            while (_responseFrames.TryDequeue(out byte[]? frame))
+            byte[] frame = QueryEvent();
+            if (frame.Length == SteelBusProtocol.EventBufferLength &&
+                SteelBusProtocol.TryParseStatusFrame(frame, out mode, out status))
             {
-                if (SteelBusProtocol.TryParseStatusFrame(frame, out mode, out status))
-                {
-                    return true;
-                }
-            }
-
-            if (DateTime.UtcNow > deadline)
-            {
-                return false;
+                return true;
             }
 
             System.Threading.Thread.Sleep(25);
         }
+
+        return false;
     }
 
     public bool TryReadSettingValue(
@@ -330,24 +238,19 @@ public sealed class SteelBusSession : IDisposable
     {
         value = 0;
         DateTime deadline = DateTime.UtcNow + timeout;
-        while (true)
+        while (DateTime.UtcNow <= deadline)
         {
-            PumpEvents();
-            while (_responseFrames.TryDequeue(out byte[]? frame))
+            byte[] frame = QueryEvent();
+            if (frame.Length == SteelBusProtocol.EventBufferLength &&
+                SteelBusProtocol.TryParseSettingValue(frame, expectedDeviceId, out value))
             {
-                if (SteelBusProtocol.TryParseSettingValue(frame, expectedDeviceId, out value))
-                {
-                    return true;
-                }
-            }
-
-            if (DateTime.UtcNow > deadline)
-            {
-                return false;
+                return true;
             }
 
             System.Threading.Thread.Sleep(25);
         }
+
+        return false;
     }
 
     private byte[] Ioctl(uint code, byte[] input, int outputLength)

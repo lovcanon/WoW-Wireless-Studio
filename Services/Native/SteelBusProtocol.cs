@@ -27,9 +27,6 @@ public static class SteelBusProtocol
     public const uint IoctlSetCurrentLayer = 0xC07FC030;
     public const uint IoctlSendControlTransfer = 0xC07FC03C;
     public const uint IoctlGetDeviceModel = 0xC07FC050;
-    public const uint IoctlSetRaw = 0xC07FC034;
-    public const uint IoctlSetMeasure = 0xC07FC038;
-    public const uint IoctlSetListen = 0xC07FC040;
 
     public const int DeviceIdBufferLength = 128;
     public const int EventBufferLength = 80;
@@ -53,9 +50,6 @@ public static class SteelBusProtocol
     public const ushort StatusRequestValue = 0x0200;
     public const ushort SettingRequestValue = 0x0300;
     private const uint SettingValueRecordType = 0x00000408;
-    private const uint KeyEventRecordType = 0x00000402;
-    private const uint KeyEventAltRecordType = 0x00000403;
-    private const uint KeyEventInfoRecordType = 0x00000409;
 
     /// <summary>
     /// Maps the CPI values used by the application to the compact value sent
@@ -331,58 +325,9 @@ public static class SteelBusProtocol
         return true;
     }
 
-    public static bool TryParseKeyEvent(
-        ReadOnlySpan<byte> frame,
-        out SteelBusKeyEvent keyEvent)
-    {
-        keyEvent = default;
-        if (frame.Length != EventBufferLength)
-        {
-            return false;
-        }
-
-        uint recordType = BinaryPrimitives.ReadUInt32LittleEndian(frame.Slice(0, 4));
-        if (recordType == KeyEventRecordType || recordType == KeyEventAltRecordType)
-        {
-            uint packed = BinaryPrimitives.ReadUInt32LittleEndian(frame.Slice(8, 4));
-            keyEvent = new SteelBusKeyEvent(
-                (byte)((packed >> 16) & 0xFF),
-                (ushort)(packed & 0xFFF),
-                ((packed >> 12) & 1) != 0);
-            return true;
-        }
-
-        if (recordType == KeyEventInfoRecordType)
-        {
-            keyEvent = new SteelBusKeyEvent(
-                BinaryPrimitives.ReadUInt16LittleEndian(frame.Slice(8, 2)),
-                BinaryPrimitives.ReadUInt16LittleEndian(frame.Slice(10, 2)),
-                frame[12] != 0);
-            return true;
-        }
-
-        return false;
-    }
-
-    public static bool TryMapVendorUsage(ushort usageId, out int buttonIndex)
-    {
-        buttonIndex = usageId switch
-        {
-            9 => 6,
-            8 => 7,
-            10 => 8,
-            12 => 9,
-            13 => 10,
-            _ => 0
-        };
-        return buttonIndex != 0;
-    }
-
     public static Guid DeviceInterfaceGuid() => new(
         unchecked((int)DeviceInterfaceGuidData1),
         unchecked((short)DeviceInterfaceGuidData2),
         unchecked((short)DeviceInterfaceGuidData3),
         0x8A, 0xB6, 0x6B, 0xB4, 0xA2, 0xD9, 0xED, 0x71);
 }
-
-public readonly record struct SteelBusKeyEvent(ushort UsagePage, ushort UsageId, bool IsPress);

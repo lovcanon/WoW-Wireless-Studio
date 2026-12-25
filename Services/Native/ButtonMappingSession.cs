@@ -54,9 +54,6 @@ public sealed class ButtonMappingSession : IDisposable
     private readonly System.Text.StringBuilder _actionTrace = new();
     private readonly System.Collections.Concurrent.ConcurrentQueue<ButtonState> _vendorMirror = new();
     private readonly Dictionary<int, bool> _lastVendorTraceStates = new();
-    private string? _lastUnparsedRawHex;
-    private long _nativePumpCalls;
-    private long _nativeKeyStates;
 
     public ButtonMappingSession(IEnumerable<ButtonMapping> mappings, IOutputSink? sink = null)
     {
@@ -65,8 +62,6 @@ public sealed class ButtonMappingSession : IDisposable
     }
 
     public string? LastError { get; private set; }
-
-    public Func<IReadOnlyList<ButtonState>>? NativeKeyPump { get; set; }
 
     public string DebugState
     {
@@ -79,18 +74,9 @@ public sealed class ButtonMappingSession : IDisposable
                     $"sup={_suppressionEnabled}/0x{_appliedSuppressionMask:X2} " +
                     $"fw={_firmwareSuppressionEnabled}/0x{_appliedFirmwareMask:X2}" +
                     $"{(_firmwareUnavailable ? "(na)" : "")} " +
-                    $"susp={_suspended} npump={_nativePumpCalls} nkeys={_nativeKeyStates} " +
-                    $"pressed=[{string.Join(",", _runtime.PressedButtons)}] " +
+                    $"susp={_suspended} pressed=[{string.Join(",", _runtime.PressedButtons)}] " +
                     $"err={LastError}";
             }
-        }
-    }
-
-    public void AppendDiagnostic(string line)
-    {
-        lock (_gate)
-        {
-            _actionTrace.AppendLine($"{DateTime.Now:HH:mm:ss.fff} {line}");
         }
     }
 
@@ -342,7 +328,6 @@ public sealed class ButtonMappingSession : IDisposable
                         {
                             if (report.Length < 3 || report[0] != 0)
                             {
-                                TraceUnparsedReport(report);
                                 continue;
                             }
 
@@ -351,23 +336,24 @@ public sealed class ButtonMappingSession : IDisposable
                             var raw = new HidObservation(HidObservationTarget.Mi02, 0, 0, 0, 0, payload);
                             if (_vendorParser.TryParse(raw, out IReadOnlyList<ButtonState> vendorStates))
                             {
-                                ApplyVendorStates(vendorStates, "vendor");
-                            }
-                            else
-                            {
-                                TraceUnparsedReport(report);
-                            }
-                        }
-                    }
+                                _lastObservationUtc = DateTime.UtcNow;
+                                foreach (ButtonState state in vendorStates)
+                                {
+                                    UpdateVendorDownBit(state);
+                                    if (_lastVendorTraceStates.TryGetValue(state.ButtonIndex, out bool previous) &&
+                                        previous == state.IsDown)
+                                    {
+                                        continue;
+                                    }
 
-                    if (NativeKeyPump is { } nativePump)
-                    {
-                        _nativePumpCalls++;
-                        IReadOnlyList<ButtonState> nativeStates = nativePump();
-                        if (nativeStates.Count > 0)
-                        {
-                            _nativeKeyStates += nativeStates.Count;
-                            ApplyVendorStates(nativeStates, "steelbus");
+                                    _lastVendorTraceStates[state.ButtonIndex] = state.IsDown;
+                                    _actionTrace.AppendLine(
+                                        $"{DateTime.Now:HH:mm:ss.fff} vendor b={state.ButtonIndex} down={state.IsDown}");
+                                    _vendorMirror.Enqueue(state);
+                                }
+
+                                _runtime.ApplyStates(vendorStates);
+                            }
                         }
                     }
 
@@ -439,8 +425,6 @@ public sealed class ButtonMappingSession : IDisposable
         {
             _vendorReader = VendorHidButtonReader.Open();
             _vendorReader.Failed += OnVendorReaderFailed;
-            _actionTrace.AppendLine(
-                $"{DateTime.Now:HH:mm:ss.fff} vendor open {_vendorReader.DevicePath}");
         }
 
         if (_mouseHook == null)
@@ -465,19 +449,6 @@ public sealed class ButtonMappingSession : IDisposable
     {
         LastError = exception.Message;
         _vendorFailurePending = true;
-    }
-
-    private void TraceUnparsedReport(byte[] report)
-    {
-        string rawHex = Convert.ToHexString(report);
-        if (rawHex == _lastUnparsedRawHex)
-        {
-            return;
-        }
-
-        _lastUnparsedRawHex = rawHex;
-        _actionTrace.AppendLine(
-            $"{DateTime.Now:HH:mm:ss.fff} raw {rawHex}");
     }
 
     private void OnMouseHookFailed(Exception exception)
@@ -539,27 +510,6 @@ public sealed class ButtonMappingSession : IDisposable
 
             return;
         }
-    }
-
-    private void ApplyVendorStates(IReadOnlyList<ButtonState> vendorStates, string source)
-    {
-        _lastObservationUtc = DateTime.UtcNow;
-        foreach (ButtonState state in vendorStates)
-        {
-            UpdateVendorDownBit(state);
-            if (_lastVendorTraceStates.TryGetValue(state.ButtonIndex, out bool previous) &&
-                previous == state.IsDown)
-            {
-                continue;
-            }
-
-            _lastVendorTraceStates[state.ButtonIndex] = state.IsDown;
-            _actionTrace.AppendLine(
-                $"{DateTime.Now:HH:mm:ss.fff} {source} b={state.ButtonIndex} down={state.IsDown}");
-            _vendorMirror.Enqueue(state);
-        }
-
-        _runtime.ApplyStates(vendorStates);
     }
 
     private void SyncFirmwareSuppression()

@@ -76,46 +76,6 @@ static class Program
         Check(SteelBusProtocol.TryParseSettingValue(frame, 5, out _) == false,
             "non-setting event record is rejected");
 
-        byte[] keyFrame = new byte[SteelBusProtocol.EventBufferLength];
-        keyFrame[0] = 0x02;
-        keyFrame[1] = 0x04;
-        keyFrame[8] = 0x09;
-        keyFrame[9] = 0x10;
-        keyFrame[10] = 0x09;
-        keyFrame[11] = 0x06;
-        Check(SteelBusProtocol.TryParseKeyEvent(keyFrame, out SteelBusKeyEvent keyEvent),
-            "valid key event frame");
-        Check(keyEvent.UsagePage == 9 && keyEvent.UsageId == 9 && keyEvent.IsPress,
-            "key event fields");
-        keyFrame[9] = 0x00;
-        Check(SteelBusProtocol.TryParseKeyEvent(keyFrame, out keyEvent) && !keyEvent.IsPress,
-            "key release flag");
-        byte[] keyInfoFrame = new byte[SteelBusProtocol.EventBufferLength];
-        keyInfoFrame[0] = 0x09;
-        keyInfoFrame[1] = 0x04;
-        keyInfoFrame[8] = 0x09;
-        keyInfoFrame[10] = 0x0C;
-        keyInfoFrame[12] = 1;
-        Check(SteelBusProtocol.TryParseKeyEvent(keyInfoFrame, out SteelBusKeyEvent keyInfo) &&
-            keyInfo.UsagePage == 9 && keyInfo.UsageId == 12 && keyInfo.IsPress,
-            "key info record fields");
-        Check(SteelBusProtocol.TryParseKeyEvent(new byte[79], out _) == false,
-            "short key frame is rejected");
-        Check(SteelBusProtocol.TryParseKeyEvent(frame, out _) == false,
-            "non-key event record is rejected");
-        Check(SteelBusProtocol.TryMapVendorUsage(9, out int vendor6) && vendor6 == 6,
-            "vendor usage 9 maps to button 6");
-        Check(SteelBusProtocol.TryMapVendorUsage(8, out int vendor7) && vendor7 == 7,
-            "vendor usage 8 maps to button 7");
-        Check(SteelBusProtocol.TryMapVendorUsage(10, out int vendor8) && vendor8 == 8,
-            "vendor usage 10 maps to button 8");
-        Check(SteelBusProtocol.TryMapVendorUsage(12, out int vendor9) && vendor9 == 9,
-            "vendor usage 12 maps to button 9");
-        Check(SteelBusProtocol.TryMapVendorUsage(13, out int vendor10) && vendor10 == 10,
-            "vendor usage 13 maps to button 10");
-        Check(SteelBusProtocol.TryMapVendorUsage(1, out _) == false,
-            "standard mouse usage is not a vendor button");
-
         CheckWowWirelessControlProtocol();
         WowWirelessControlClientTests.Run();
         ButtonMappingRuntimeTests.Run(Check);
