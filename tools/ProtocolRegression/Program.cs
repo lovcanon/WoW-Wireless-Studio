@@ -90,6 +90,22 @@ static class Program
         keyFrame[9] = 0x00;
         Check(SteelBusProtocol.TryParseKeyEvent(keyFrame, out keyEvent) && !keyEvent.IsPress,
             "key release flag");
+        byte[] keyAltFrame = new byte[SteelBusProtocol.EventBufferLength];
+        keyAltFrame[0] = 0x03;
+        keyAltFrame[1] = 0x04;
+        keyAltFrame[4] = 0x08;
+        keyAltFrame[5] = 0x10;
+        keyAltFrame[6] = 0x09;
+        keyAltFrame[7] = 0x03;
+        keyAltFrame[8] = 0x4D;
+        keyAltFrame[9] = 0x2B;
+        Check(SteelBusProtocol.TryParseKeyEvent(keyAltFrame, out SteelBusKeyEvent keyAlt),
+            "captured wired key event frame");
+        Check(keyAlt.UsagePage == 9 && keyAlt.UsageId == 8 && keyAlt.IsPress,
+            "captured wired key event fields");
+        keyAltFrame[5] = 0x00;
+        Check(SteelBusProtocol.TryParseKeyEvent(keyAltFrame, out keyAlt) && !keyAlt.IsPress,
+            "captured wired key release flag");
         byte[] keyInfoFrame = new byte[SteelBusProtocol.EventBufferLength];
         keyInfoFrame[0] = 0x09;
         keyInfoFrame[1] = 0x04;

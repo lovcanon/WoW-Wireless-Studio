@@ -14,6 +14,7 @@ internal static class ButtonMappingRuntimeTests
         SharedOutputReferenceCounting(check);
         SharedModifierAcrossSequences(check);
         TimeoutReleasesEverything(check);
+        BounceWithinDebounceWindowIsIgnored(check);
         SessionInvalidationReleasesInReverse(check);
         SequenceMigrationWhileHeld(check);
         VendorParserObservedLayout(check);
@@ -223,6 +224,25 @@ internal static class ButtonMappingRuntimeTests
             final[0].UsageId == 0x05 && !final[0].IsPress &&
             final[1].UsageId == 0xE0 && !final[1].IsPress,
             "shared modifier releases after last sequence");
+    }
+
+    private static void BounceWithinDebounceWindowIsIgnored(Action<bool, string> check)
+    {
+        var runtime = new ButtonMappingRuntime(new[] { Key(8, 0x25) });
+
+        runtime.ApplyStates(new[] { new ButtonState(8, true) });
+        MappedInputAction[] press = runtime.DrainActions().ToArray();
+        check(press.Length == 1 && press[0].IsPress,
+            "bounce test accepts the first press");
+
+        runtime.ApplyStates(new[] { new ButtonState(8, false) });
+        MappedInputAction[] release = runtime.DrainActions().ToArray();
+        check(release.Length == 1 && !release[0].IsPress,
+            "bounce test accepts the release");
+
+        runtime.ApplyStates(new[] { new ButtonState(8, true) });
+        check(runtime.DrainActions().Count == 0,
+            "bounce press within the debounce window is ignored");
     }
 
     private static void TimeoutReleasesEverything(Action<bool, string> check)

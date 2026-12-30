@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -35,9 +36,33 @@ public partial class ButtonTestWindow : Window
     private bool _cpiPollBroken;
     private bool _windowClosed;
     private bool _mappingSuspended;
+    private bool _nativeKeyMirror;
 
     public bool IsPrewarm { get; set; }
     public event EventHandler<uint>? CpiStageChanged;
+
+    [DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    private const int WmWindowPosChanging = 0x0046;
+    private const int SwpShowWindow = 0x0040;
+    private const int SwpHideWindow = 0x0080;
+    private const int SwShow = 5;
+    private bool _allowShow = true;
+    private System.Windows.Threading.DispatcherTimer? _showFallbackTimer;
+
+    private void ShowAfterRender()
+    {
+        if (_windowClosed)
+        {
+            return;
+        }
+
+        _allowShow = true;
+        _showFallbackTimer?.Stop();
+        ShowWindow(new WindowInteropHelper(this).Handle, SwShow);
+    }
+
     private bool _calibrating;
     private readonly Dictionary<int, int> _learnedBits = new();
     private int _lastVendorBitmap = -1;
@@ -68,7 +93,9 @@ public partial class ButtonTestWindow : Window
 
         SourceInitialized += (_, _) =>
         {
-            if (HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)
+            var handle = new WindowInteropHelper(this).Handle;
+
+            if (HwndSource.FromHwnd(handle)
                 is { CompositionTarget: { } compositionTarget })
             {
                 compositionTarget.BackgroundColor =
@@ -77,7 +104,36 @@ public partial class ButtonTestWindow : Window
 
             if (!IsPrewarm)
             {
-                Opacity = 0;
+                _allowShow = false;
+                if (HwndSource.FromHwnd(handle) is { } source)
+                {
+                    source.AddHook((IntPtr h, int msg, IntPtr w, IntPtr l, ref bool handled) =>
+                    {
+                        if (msg == WmWindowPosChanging && !_allowShow)
+                        {
+                            int flagsOffset = IntPtr.Size == 8 ? 32 : 24;
+                            int flags = Marshal.ReadInt32(l, flagsOffset);
+                            flags &= ~SwpShowWindow;
+                            flags |= SwpHideWindow;
+                            Marshal.WriteInt32(l, flagsOffset, flags);
+                        }
+                        return IntPtr.Zero;
+                    });
+                }
+
+                _showFallbackTimer = new System.Windows.Threading.DispatcherTimer
+                {
+                    Interval = TimeSpan.FromSeconds(10)
+                };
+                _showFallbackTimer.Tick += (_, _) =>
+                {
+                    if (!_allowShow)
+                    {
+                        ShowAfterRender();
+                    }
+                };
+                _showFallbackTimer.Start();
+
                 AttachListener();
             }
         };
@@ -85,12 +141,22 @@ public partial class ButtonTestWindow : Window
         {
             if (!IsPrewarm)
             {
-                Opacity = 1;
+                var showTimer = new System.Windows.Threading.DispatcherTimer
+                {
+                    Interval = TimeSpan.FromMilliseconds(150)
+                };
+                showTimer.Tick += (_, _) =>
+                {
+                    showTimer.Stop();
+                    ShowAfterRender();
+                };
+                showTimer.Start();
             }
         };
         Closed += (_, _) =>
         {
             _windowClosed = true;
+            _showFallbackTimer?.Stop();
             CompositionTarget.Rendering -= OnRendering;
             _watchdogTimer?.Stop();
             _listener?.Dispose();
@@ -205,6 +271,17 @@ public partial class ButtonTestWindow : Window
         if (_hidSource == null)
         {
             return;
+        }
+
+        _nativeKeyMirror = _deviceService?.IsNativeTransport == true;
+        if (_nativeKeyMirror && _deviceService != null)
+        {
+            _hidSource.VendorMirrorProvider = () => _deviceService.DrainNativeKeyStates();
+        }
+        else if (_deviceService != null)
+        {
+            _rawLog.Insert(0, DateTime.Now.ToString("HH:mm:ss.fff") +
+                "  side buttons: SteelBus mirror unavailable, falling back to keyboard synthesis");
         }
 
         _hidSource.Button += OnHidButton;
@@ -379,15 +456,16 @@ public partial class ButtonTestWindow : Window
                 }
 
                 uint level = result.Level;
-                if (level != 0 && _lastCpiLevel != uint.MaxValue && level != _lastCpiLevel)
+                uint previous = _lastCpiLevel;
+                if (level != 0 && previous != uint.MaxValue && level != previous)
                 {
                     RegisterCpiPress(level);
                 }
 
-                if (level != _lastCpiLevel)
+                if (level != previous)
                 {
                     _rawLog.Insert(0, DateTime.Now.ToString("HH:mm:ss.fff") +
-                        $"  CPI level {_lastCpiLevel} -> {level}");
+                        $"  CPI level {previous} -> {level}");
                     while (_rawLog.Count > 100)
                     {
                         _rawLog.RemoveAt(_rawLog.Count - 1);
@@ -572,19 +650,19 @@ public partial class ButtonTestWindow : Window
     {
         if (_keyToButton.TryGetValue(virtualKey, out int index))
         {
-            if (!isDown && _hidSource is { VendorReaderAvailable: true } && index >= 6 &&
+            if (!isDown && (_hidSource is { VendorReaderAvailable: true } || _nativeKeyMirror) && index >= 6 &&
                 !_hidPressed.Contains(index) && !_hidReleaseDue.ContainsKey(index))
             {
-                ProcessButton(index, true, timestamp - (long)(0.040 * Stopwatch.Frequency));
+                ProcessButton(index, true, timestamp - (long)(0.040 * Stopwatch.Frequency), "kb-synth");
             }
 
-            ProcessButton(index, isDown, timestamp);
+            ProcessButton(index, isDown, timestamp, "kb");
         }
     }
 
-    private void ProcessButton(int index, bool isDown, long timestamp)
+    private void ProcessButton(int index, bool isDown, long timestamp, string source = "hid")
     {
-        bool vendorDirect = _hidSource is { VendorReaderAvailable: true } && index >= 6;
+        bool vendorDirect = (_hidSource is { VendorReaderAvailable: true } || _nativeKeyMirror) && index >= 6;
         if (!vendorDirect && _hidSource != null && isDown && _hidPressed.Contains(index))
         {
             return;
@@ -601,6 +679,18 @@ public partial class ButtonTestWindow : Window
             : _detector.OnButtonUp(index, timestamp);
 
         TestDiagram.SetPressed(index, isDown);
+
+        if (index >= 6)
+        {
+            double arrivalMs = (Stopwatch.GetTimestamp() - timestamp) * 1000.0 / Stopwatch.Frequency;
+            _rawLog.Insert(0, DateTime.Now.ToString("HH:mm:ss.fff") +
+                $"  btn{index} {(isDown ? "down" : "up")} src={source} vendorDirect={vendorDirect} " +
+                $"arrival={arrivalMs:F1}ms mapping={(_mappingSuspended ? "suspended" : "active")}");
+            while (_rawLog.Count > 100)
+            {
+                _rawLog.RemoveAt(_rawLog.Count - 1);
+            }
+        }
 
         if (testEvent == null)
         {

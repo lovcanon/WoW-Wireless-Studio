@@ -344,7 +344,8 @@ public static class SteelBusProtocol
         uint recordType = BinaryPrimitives.ReadUInt32LittleEndian(frame.Slice(0, 4));
         if (recordType == KeyEventRecordType || recordType == KeyEventAltRecordType)
         {
-            uint packed = BinaryPrimitives.ReadUInt32LittleEndian(frame.Slice(8, 4));
+            int offset = recordType == KeyEventAltRecordType ? 4 : 8;
+            uint packed = BinaryPrimitives.ReadUInt32LittleEndian(frame.Slice(offset, 4));
             keyEvent = new SteelBusKeyEvent(
                 (byte)((packed >> 16) & 0xFF),
                 (ushort)(packed & 0xFFF),

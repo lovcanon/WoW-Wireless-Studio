@@ -25,6 +25,8 @@ public static class Localization
         ["Status.DeviceNotDetected"] = ("Device not detected", "未检测到设备"),
         ["Status.ErrorPrefix"] = ("Error: ", "错误："),
         ["Status.Selected"] = ("Selected {0} (button {1})", "已选择 {0}（按键 {1}）"),
+        ["Status.CpiSelected"] = ("Selected CPI button · current stage {0}", "已选择 CPI 键 · 当前档位 {0}"),
+        ["Status.CpiSelectedUnknown"] = ("Selected CPI button", "已选择 CPI 键"),
         ["Status.DpiApplied"] = ("DPI applied ({0}) · settings saved", "DPI 已应用（{0}）· 设置已保存"),
         ["Status.InGameModeOn"] = (
             "In-game mode on: custom assignments disabled. Bind the extended buttons in WoW: Game Menu > Interface > Mouse.",
@@ -239,8 +241,13 @@ public static class Localization
         ["Diagram.InGameMode.Tooltip"] = (
             "Disables custom button assignments so you can map the extended buttons in-game, per character. In WoW also enable Game Menu > Interface > Mouse > Detect World of Warcraft Gaming Mouse.",
             "停用自定义按键映射，让游戏内按角色绑定扩展按键。还需在魔兽世界中勾选：游戏菜单 > 界面 > 鼠标 > 检测魔兽世界游戏鼠标。"),
-        ["Diagram.Caption.Top"] = ("FRONT VIEW · 6 buttons", "正视图 · 6 个按键"),
+        ["Diagram.Caption.Top"] = ("FRONT VIEW · 6 buttons + CPI", "正视图 · 6 个按键 + CPI 键"),
         ["Diagram.Caption.Left"] = ("SIDE VIEW · 4 side buttons", "侧视图 · 4 个侧键"),
+        ["Diagram.CpiName"] = ("CPI button", "CPI 键"),
+        ["Diagram.CpiTarget"] = ("Switches between CPI stage 1 and 2", "在 CPI 档位 1 和 2 之间切换"),
+        ["Diagram.CpiTooltip"] = (
+            "CPI button: toggles CPI stage 1 / 2 on the mouse. Its action is fixed by the firmware and cannot be remapped.",
+            "CPI 键：在鼠标上切换 CPI 档位 1 / 2。该功能由固件固定，无法重新映射。"),
 
         ["Settings.Title"] = ("Settings", "设置"),
         ["Settings.Language"] = ("Language", "界面语言"),

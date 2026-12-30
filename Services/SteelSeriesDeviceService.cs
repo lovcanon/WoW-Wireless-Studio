@@ -98,7 +98,7 @@ public sealed class SteelSeriesDeviceService : IDisposable
             return true;
         }
 
-        if (_driver != null || DateTime.UtcNow < _nativeRetryAfter)
+        if (DateTime.UtcNow < _nativeRetryAfter)
         {
             return false;
         }
@@ -115,8 +115,15 @@ public sealed class SteelSeriesDeviceService : IDisposable
             session = SteelBusSession.OpenFirst();
             session.RegisterEvent(_nativeEvent);
             session.SetWaitEvent(_nativeEvent);
+            uint keyDeviceId = session.EnumerateDeviceId();
+            if (keyDeviceId != 0)
+            {
+                session.SetMeasureMode(keyDeviceId, true);
+                _nativeKeyDeviceId = keyDeviceId;
+            }
             _nativeSession = session;
             session = null;
+            ReleaseDriver();
             _failedPollCount = 0;
             _stablePercent = null;
             _pendingPercent = null;
@@ -271,7 +278,11 @@ public sealed class SteelSeriesDeviceService : IDisposable
 
         var driver = _driver;
         if (driver == null)
-            return KeepOrDisconnected("SteelSeries driver is not connected.");
+        {
+            return TryConnectNative()
+                ? ReadNativeSnapshot()
+                : KeepOrDisconnected("SteelSeries driver is not connected.");
+        }
 
         try
         {
@@ -381,6 +392,12 @@ public sealed class SteelSeriesDeviceService : IDisposable
                 return KeepOrDisconnected("No devices found. Check the USB cable or the wireless receiver.", resetCache: true);
             }
 
+            if (deviceId != _nativeKeyDeviceId)
+            {
+                session.SetMeasureMode(deviceId, true);
+                _nativeKeyDeviceId = deviceId;
+            }
+
             bool chargerOk = session.TryWaitForStatus(
                 deviceId,
                 SteelBusProtocol.StatusSelectorCharger,
@@ -397,14 +414,12 @@ public sealed class SteelSeriesDeviceService : IDisposable
             if (!chargerOk && !rfOk)
             {
                 _failedPollCount++;
-                if (_failedPollCount > 2)
+                if (_failedPollCount > 8)
                 {
                     _nativeRetryAfter = DateTime.UtcNow.AddSeconds(15);
                     ReleaseNative();
-                    if (TryConnect())
-                    {
-                        return ReadSnapshot(_driver!);
-                    }
+
+                    return KeepOrDisconnected("Native SteelBus status query returned no frame.");
                 }
 
                 return KeepOrDisconnected("Native SteelBus status query returned no frame.");
@@ -444,11 +459,8 @@ public sealed class SteelSeriesDeviceService : IDisposable
             {
                 _nativeRetryAfter = DateTime.UtcNow.AddSeconds(15);
                 ReleaseNative();
-                if (TryConnect())
-                {
-                    return ReadSnapshot(_driver!);
-                }
             }
+
             return KeepOrDisconnected(_lastError);
         }
     }
@@ -962,9 +974,12 @@ public sealed class SteelSeriesDeviceService : IDisposable
         }
 
         // Accepted enum transitions (0/25/50/75/100) are exact 25-point steps.
-        // Keep the pending logic only for unexpected out-of-band jumps.
+        // Keep the pending logic only for unexpected out-of-band jumps, but
+        // never for a drop to 0%: that tier fires the low-battery toast, and
+        // a single stale frame must not be enough to trigger it.
         var isKnownTier = raw.Value is 0 or 25 or 50 or 75 or 100 &&
-                          _stablePercent.Value is 0 or 25 or 50 or 75 or 100;
+                          _stablePercent.Value is 0 or 25 or 50 or 75 or 100 &&
+                          raw.Value != 0;
         if (isKnownTier)
         {
             _stablePercent = raw;
@@ -1142,6 +1157,7 @@ public sealed class SteelSeriesDeviceService : IDisposable
             _mappingSession.Start();
         }
 
+        _mappingSession.NativeKeyTransport = _independentClient == null;
         return _mappingSession;
     }
 
@@ -1159,37 +1175,66 @@ public sealed class SteelSeriesDeviceService : IDisposable
             return Array.Empty<ButtonState>();
         }
 
+        return PumpNativeKeyStates(session);
+    }
+
+    public IReadOnlyList<ButtonState> DrainNativeKeyStates()
+    {
+        SteelBusSession? session = _nativeSession;
+        if (session == null || _independentClient != null)
+        {
+            return Array.Empty<ButtonState>();
+        }
+
+        if (_mappingSession is { IsRunning: true, IsSuspended: false })
+        {
+            return Array.Empty<ButtonState>();
+        }
+
         try
         {
-            session.PumpEvents();
-            foreach (string line in session.DrainFrameTrace())
-            {
-                _mappingSession?.AppendDiagnostic(line);
-            }
-
-            IReadOnlyList<SteelBusKeyEvent> events = session.DrainKeyEvents();
-            if (events.Count == 0)
-            {
-                return Array.Empty<ButtonState>();
-            }
-
-            var states = new List<ButtonState>(events.Count);
-            foreach (SteelBusKeyEvent keyEvent in events)
-            {
-                if (keyEvent.UsagePage == 9 &&
-                    SteelBusProtocol.TryMapVendorUsage(keyEvent.UsageId, out int buttonIndex))
-                {
-                    states.Add(new ButtonState(buttonIndex, keyEvent.IsPress));
-                }
-            }
-
-            return states;
+            return PumpNativeKeyStates(session);
         }
         catch
         {
             return Array.Empty<ButtonState>();
         }
     }
+
+    private IReadOnlyList<ButtonState> PumpNativeKeyStates(SteelBusSession session)
+    {
+        session.PumpEvents();
+        foreach (string line in session.DrainFrameTrace())
+        {
+            _mappingSession?.AppendDiagnostic(line);
+        }
+
+        IReadOnlyList<SteelBusKeyEvent> events = session.DrainKeyEvents();
+        if (events.Count == 0)
+        {
+            return Array.Empty<ButtonState>();
+        }
+
+        var states = new List<ButtonState>(events.Count);
+        foreach (SteelBusKeyEvent keyEvent in events)
+        {
+            if (keyEvent.UsagePage == 9 && keyEvent.UsageId == 1 && keyEvent.IsPress)
+            {
+                NativeCpiButtonPressed?.Invoke();
+                continue;
+            }
+
+            if (keyEvent.UsagePage == 9 &&
+                SteelBusProtocol.TryMapVendorUsage(keyEvent.UsageId, out int buttonIndex))
+            {
+                states.Add(new ButtonState(buttonIndex, keyEvent.IsPress));
+            }
+        }
+
+        return states;
+    }
+
+    public event Action? NativeCpiButtonPressed;
 
     public void StartIndependentMappingSession()
     {
@@ -1212,6 +1257,11 @@ public sealed class SteelSeriesDeviceService : IDisposable
         var client = _independentClient;
         if (client == null)
         {
+            if (_nativeSession is { } nativeSession && _nativeKeyDeviceId != 0)
+            {
+                return ReadNativeCpiLevel(nativeSession, _nativeKeyDeviceId);
+            }
+
             if (DateTime.UtcNow - _lastCpiReconnect < TimeSpan.FromMilliseconds(500))
             {
                 return new CpiReadResult(false, 0, null);
@@ -1255,6 +1305,38 @@ public sealed class SteelSeriesDeviceService : IDisposable
             return new CpiReadResult(false, 0, ex.Message);
         }
     }
+
+    private CpiReadResult ReadNativeCpiLevel(SteelBusSession session, uint deviceId)
+    {
+        try
+        {
+            if (_cpiQueryBusy)
+            {
+                return new CpiReadResult(false, 0, null);
+            }
+
+            _cpiQueryBusy = true;
+            bool ok = session.TryWaitForSettingValue(
+                deviceId,
+                SteelBusProtocol.SettingSelectorResolutionLevel,
+                0,
+                TimeSpan.FromMilliseconds(250),
+                out uint level);
+            return ok
+                ? new CpiReadResult(true, level, null)
+                : new CpiReadResult(false, 0, "Native SteelBus resolution level unavailable.");
+        }
+        catch (Exception ex)
+        {
+            return new CpiReadResult(false, 0, ex.Message);
+        }
+        finally
+        {
+            _cpiQueryBusy = false;
+        }
+    }
+
+    private volatile bool _cpiQueryBusy;
 
     public bool IsMappingSessionSuspended => _mappingSession?.IsSuspended ?? false;
 

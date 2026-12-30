@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using WoWWirelessStudio.Models;
 
 namespace WoWWirelessStudio.Services.Native;
@@ -291,6 +292,7 @@ public sealed class ButtonMappingRuntime
 
     public void ApplyStates(IReadOnlyList<ButtonState> states)
     {
+        long now = Stopwatch.GetTimestamp();
         foreach (ButtonState state in states)
         {
             if (state.ButtonIndex is < 1 or > 14)
@@ -305,6 +307,13 @@ public sealed class ButtonMappingRuntime
                 continue;
             }
 
+            if (state.IsDown &&
+                _lastReleaseTicks.TryGetValue(state.ButtonIndex, out long releasedAt) &&
+                now - releasedAt < DebounceTicks)
+            {
+                continue;
+            }
+
             _buttonStates[state.ButtonIndex] = state.IsDown;
             if (state.IsDown)
             {
@@ -312,10 +321,15 @@ public sealed class ButtonMappingRuntime
             }
             else
             {
+                _lastReleaseTicks[state.ButtonIndex] = now;
                 ReleaseButton(state.ButtonIndex);
             }
         }
     }
+
+    private static readonly long DebounceTicks =
+        (long)(Stopwatch.Frequency * 0.050);
+    private readonly Dictionary<int, long> _lastReleaseTicks = new();
 
     public IReadOnlyList<MappedInputAction> DrainActions()
     {

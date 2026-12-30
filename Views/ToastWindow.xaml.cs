@@ -57,6 +57,8 @@ public partial class ToastWindow : Window
 
     private void Present()
     {
+        Left = -10000;
+        Top = -10000;
         Show();
         PositionAboveTaskbar();
         AnimateIn();

@@ -67,7 +67,7 @@
         </Viewbox>
 
         <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="9,5" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12">
-          <TextBlock x:Name="ViewCaption" Foreground="{DynamicResource MutedBrush}" FontSize="10" Text="FRONT VIEW · 6 buttons"/>
+          <TextBlock x:Name="ViewCaption" Foreground="{DynamicResource MutedBrush}" FontSize="10" Text="FRONT VIEW · 6 buttons + CPI"/>
         </Border>
       </Grid>
     </Border>

@@ -68,6 +68,8 @@ public sealed class ButtonMappingSession : IDisposable
 
     public Func<IReadOnlyList<ButtonState>>? NativeKeyPump { get; set; }
 
+    public bool NativeKeyTransport { get; set; }
+
     public string DebugState
     {
         get
@@ -270,7 +272,7 @@ public sealed class ButtonMappingSession : IDisposable
                     continue;
                 }
 
-                if (_vendorFailurePending &&
+                if (_vendorFailurePending && _client != null &&
                     DateTime.UtcNow - _lastPipeResetUtc > PipeResetInterval)
                 {
                     _lastPipeResetUtc = DateTime.UtcNow;
@@ -312,7 +314,10 @@ public sealed class ButtonMappingSession : IDisposable
                     SyncFirmwareSuppression();
                 }
 
-                _ = _client!.ReadObservations();
+                if (_client != null)
+                {
+                    _ = _client.ReadObservations();
+                }
                 lock (_gate)
                 {
                     if (_mouseHook != null)
@@ -364,6 +369,10 @@ public sealed class ButtonMappingSession : IDisposable
                     {
                         _nativePumpCalls++;
                         IReadOnlyList<ButtonState> nativeStates = nativePump();
+                        if (NativeKeyTransport)
+                        {
+                            _lastObservationUtc = DateTime.UtcNow;
+                        }
                         if (nativeStates.Count > 0)
                         {
                             _nativeKeyStates += nativeStates.Count;
@@ -425,22 +434,36 @@ public sealed class ButtonMappingSession : IDisposable
 
     private void EnsureClient()
     {
-        if (_client != null && _vendorReader != null && _mouseHook != null)
+        if ((_client != null || NativeKeyTransport) &&
+            (_vendorReader != null || NativeKeyTransport) &&
+            _mouseHook != null)
         {
             return;
         }
 
         if (_client == null)
         {
-            _client = HidObservationClient.Open();
+            try
+            {
+                _client = HidObservationClient.Open();
+            }
+            catch when (NativeKeyTransport)
+            {
+            }
         }
 
         if (_vendorReader == null)
         {
-            _vendorReader = VendorHidButtonReader.Open();
-            _vendorReader.Failed += OnVendorReaderFailed;
-            _actionTrace.AppendLine(
-                $"{DateTime.Now:HH:mm:ss.fff} vendor open {_vendorReader.DevicePath}");
+            try
+            {
+                _vendorReader = VendorHidButtonReader.Open();
+                _vendorReader.Failed += OnVendorReaderFailed;
+                _actionTrace.AppendLine(
+                    $"{DateTime.Now:HH:mm:ss.fff} vendor open {_vendorReader.DevicePath}");
+            }
+            catch when (NativeKeyTransport)
+            {
+            }
         }
 
         if (_mouseHook == null)

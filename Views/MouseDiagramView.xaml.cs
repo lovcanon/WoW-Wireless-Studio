@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -14,6 +15,10 @@ namespace WoWWirelessStudio.Views;
 
 public partial class MouseDiagramView : UserControl
 {
+    public const int CpiButtonIndex = 11;
+    private const double CpiBadgeWidth = 26;
+    private const double CpiBadgeHeight = 14;
+
     private readonly Dictionary<int, Ellipse> _highlightRings = new();
     private readonly Dictionary<int, Ellipse> _hitTargets = new();
     private readonly Dictionary<int, string> _buttonViews = new();
@@ -26,6 +31,9 @@ public partial class MouseDiagramView : UserControl
     private string _currentView = "Top";
     private int? _selectedButton;
     private bool _testMode;
+    private Border? _cpiBadge;
+    private Border? _cpiRing;
+    private Ellipse? _cpiHitTarget;
 
     public event EventHandler<int>? ButtonSelected;
 
@@ -42,7 +50,9 @@ public partial class MouseDiagramView : UserControl
         {
             _testMode = value;
             InGameModeBox.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
-            foreach (var hit in _hitTargets.Values)
+            foreach (var hit in _hitTargets.Values.Concat(_cpiHitTarget is null
+                         ? Enumerable.Empty<Ellipse>()
+                         : new[] { _cpiHitTarget }))
             {
                 hit.IsHitTestVisible = !value;
                 hit.Cursor = value ? Cursors.Arrow : Cursors.Hand;
@@ -178,6 +188,8 @@ public partial class MouseDiagramView : UserControl
             var canvas = _viewCanvases[layout.View];
             CreateButtonMarker(layout.Index, layout.X, layout.Y, canvas, layout.View);
         }
+
+        CreateCpiMarker();
     }
 
     private void CreateButtonMarker(int index, double x, double y, Canvas canvas, string view)
@@ -190,8 +202,8 @@ public partial class MouseDiagramView : UserControl
             Width = ringRadius * 2,
             Height = ringRadius * 2,
             Fill = Brushes.Transparent,
-            Stroke = TryFindResource("AccentBrush") as Brush ?? Brushes.Cyan,
-            StrokeThickness = 2,
+            Stroke = TryFindResource("WarnBrush") as Brush ?? Brushes.Orange,
+            StrokeThickness = 2.5,
             Visibility = Visibility.Collapsed,
             IsHitTestVisible = false
         };
@@ -221,6 +233,83 @@ public partial class MouseDiagramView : UserControl
         _buttonViews[index] = view;
     }
 
+    private void CreateCpiMarker()
+    {
+        const double x = 85.1;
+        const double y = 88.0;
+        const double hitRadius = 13;
+
+        var badge = new Border
+        {
+            Width = CpiBadgeWidth,
+            Height = CpiBadgeHeight,
+            CornerRadius = new CornerRadius(CpiBadgeHeight / 2),
+            Background = TryFindResource("PanelBrush") as Brush ?? Brushes.Black,
+            BorderBrush = TryFindResource("AccentBrush") as Brush ?? Brushes.Cyan,
+            BorderThickness = new Thickness(1.2),
+            IsHitTestVisible = false,
+            Opacity = 0.92,
+            Child = new TextBlock
+            {
+                Text = "CPI",
+                FontSize = 8,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = TryFindResource("AccentBrush") as Brush ?? Brushes.Cyan,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            }
+        };
+
+        Canvas.SetLeft(badge, x - CpiBadgeWidth / 2);
+        Canvas.SetTop(badge, y - CpiBadgeHeight / 2);
+        TopCanvas.Children.Add(badge);
+        _cpiBadge = badge;
+
+        var ring = new Border
+        {
+            Width = CpiBadgeWidth + 8,
+            Height = CpiBadgeHeight + 8,
+            CornerRadius = new CornerRadius((CpiBadgeHeight + 8) / 2),
+            Background = Brushes.Transparent,
+            BorderBrush = TryFindResource("WarnBrush") as Brush ?? Brushes.Orange,
+            BorderThickness = new Thickness(2.5),
+            Visibility = Visibility.Collapsed,
+            IsHitTestVisible = false,
+        };
+
+        Canvas.SetLeft(ring, x - (CpiBadgeWidth + 8) / 2);
+        Canvas.SetTop(ring, y - (CpiBadgeHeight + 8) / 2);
+        TopCanvas.Children.Add(ring);
+        _cpiRing = ring;
+
+        var hit = new Ellipse
+        {
+            Width = hitRadius * 2,
+            Height = hitRadius * 2,
+            Fill = Brushes.Transparent,
+            Cursor = Cursors.Hand,
+            Tag = CpiButtonIndex,
+        };
+        hit.MouseLeftButtonUp += (_, _) => SelectButton(CpiButtonIndex);
+        hit.ToolTip = Localization.T("Diagram.CpiTooltip");
+        Canvas.SetLeft(hit, x - hitRadius);
+        Canvas.SetTop(hit, y - hitRadius);
+        TopCanvas.Children.Add(hit);
+        _cpiHitTarget = hit;
+    }
+
+    public void SetCpiStage(uint? stage)
+    {
+        if (_cpiBadge?.Child is not TextBlock text)
+        {
+            return;
+        }
+
+        text.Text = stage is 1 or 2
+            ? $"CPI {stage}"
+            : "CPI";
+    }
+
     private void SelectButton(int index)
     {
         HighlightButton(index);
@@ -234,7 +323,14 @@ public partial class MouseDiagramView : UserControl
             return;
         }
 
-        if (_buttonViews.TryGetValue(index, out var view) && view != _currentView)
+        if (IsCpiButton(index))
+        {
+            if (_currentView != "Top")
+            {
+                UpdateView("Top");
+            }
+        }
+        else if (_buttonViews.TryGetValue(index, out var view) && view != _currentView)
         {
             UpdateView(view);
         }
@@ -243,6 +339,8 @@ public partial class MouseDiagramView : UserControl
 
         RefreshRings();
     }
+
+    public static bool IsCpiButton(int index) => index == CpiButtonIndex;
 
     public void SetPressed(int index, bool pressed)
     {
@@ -320,51 +418,31 @@ public partial class MouseDiagramView : UserControl
         timer.Start();
     }
 
-    private Ellipse? _dpiDot;
     private DispatcherTimer? _dpiTimer;
 
     public void PulseDpi()
     {
-        if (_dpiDot == null)
-        {
-            _dpiDot = new Ellipse
-            {
-                Width = 16,
-                Height = 16,
-                StrokeThickness = 2.5,
-                IsHitTestVisible = false,
-                Visibility = Visibility.Collapsed
-            };
-            Canvas.SetLeft(_dpiDot, 85.1 - 8);
-            Canvas.SetTop(_dpiDot, 88.0 - 8);
-            TopCanvas.Children.Add(_dpiDot);
-        }
-
         if (_currentView != "Top")
         {
             UpdateView("Top");
         }
 
-        var accent = TryFindResource("AccentBrush") as Brush ?? Brushes.Cyan;
-        _dpiDot.Stroke = accent;
-        var fill = new SolidColorBrush(
-            accent is SolidColorBrush solid ? solid.Color : Colors.Cyan) { Opacity = 0.4 };
-        fill.Freeze();
-        _dpiDot.Fill = fill;
-        _dpiDot.Visibility = Visibility.Visible;
+        _testedButtons.Add(CpiButtonIndex);
+        _cpiPressed = true;
+        RefreshRings();
 
         _dpiTimer?.Stop();
         _dpiTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };
         _dpiTimer.Tick += (_, _) =>
         {
             _dpiTimer.Stop();
-            if (_dpiDot != null)
-            {
-                _dpiDot.Visibility = Visibility.Collapsed;
-            }
+            _cpiPressed = false;
+            RefreshRings();
         };
         _dpiTimer.Start();
     }
+
+    private bool _cpiPressed;
 
     public void ClearTestStates()
     {
@@ -373,9 +451,12 @@ public partial class MouseDiagramView : UserControl
             timer.Stop();
         }
         _pulseTimers.Clear();
+        _dpiTimer?.Stop();
+        _dpiTimer = null;
         _pressedButtons.Clear();
         _testedButtons.Clear();
         _faultButtons.Clear();
+        _cpiPressed = false;
         RefreshRings();
     }
 
@@ -384,6 +465,9 @@ public partial class MouseDiagramView : UserControl
         var accent = TryFindResource("AccentBrush") as Brush ?? Brushes.Cyan;
         var success = TryFindResource("SuccessBrush") as Brush ?? Brushes.LimeGreen;
         var danger = TryFindResource("DangerBrush") as Brush ?? Brushes.OrangeRed;
+        var selection = TryFindResource("WarnBrush") as Brush ?? Brushes.Orange;
+
+        RefreshCpiRing(selection);
 
         foreach (var kvp in _highlightRings)
         {
@@ -419,10 +503,72 @@ public partial class MouseDiagramView : UserControl
                 ring.Visibility = visibleInView && _selectedButton == index
                     ? Visibility.Visible
                     : Visibility.Collapsed;
-                ring.Stroke = accent;
-                ring.Fill = Brushes.Transparent;
-                ring.StrokeThickness = 2;
+                ring.Stroke = selection;
+                if (visibleInView && _selectedButton == index)
+                {
+                    var fill = new SolidColorBrush(
+                        selection is SolidColorBrush solid ? solid.Color : Colors.Orange)
+                    { Opacity = 0.22 };
+                    fill.Freeze();
+                    ring.Fill = fill;
+                }
+                else
+                {
+                    ring.Fill = Brushes.Transparent;
+                }
+                ring.StrokeThickness = 2.5;
             }
+        }
+    }
+
+    private void RefreshCpiRing(Brush selection)
+    {
+        if (_cpiRing == null)
+        {
+            return;
+        }
+
+        if (_testMode)
+        {
+            var accent = TryFindResource("AccentBrush") as Brush ?? Brushes.Cyan;
+            var success = TryFindResource("SuccessBrush") as Brush ?? Brushes.LimeGreen;
+            bool pressed = _cpiPressed;
+            bool tested = _testedButtons.Contains(CpiButtonIndex);
+            _cpiRing.Visibility = _currentView == "Top" && (pressed || tested)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            _cpiRing.BorderBrush = pressed ? accent : success;
+            _cpiRing.BorderThickness = new Thickness(pressed ? 3 : 2);
+            if (pressed)
+            {
+                var fill = new SolidColorBrush(
+                    accent is SolidColorBrush solid ? solid.Color : Colors.Cyan)
+                { Opacity = 0.35 };
+                fill.Freeze();
+                _cpiRing.Background = fill;
+            }
+            else
+            {
+                _cpiRing.Background = Brushes.Transparent;
+            }
+
+            return;
+        }
+
+        bool selected = _selectedButton == CpiButtonIndex && _currentView == "Top";
+        _cpiRing.Visibility = selected ? Visibility.Visible : Visibility.Collapsed;
+        _cpiRing.BorderBrush = selection;
+        if (selected)
+        {
+            var fill = new SolidColorBrush(
+                selection is SolidColorBrush solid ? solid.Color : Colors.Orange)
+            { Opacity = 0.22 };
+            fill.Freeze();
+            _cpiRing.Background = fill;
+        }
+        else
+        {
+            _cpiRing.Background = Brushes.Transparent;
         }
     }
 
@@ -460,6 +606,11 @@ public partial class MouseDiagramView : UserControl
         LeftViewBtn.Content = Localization.T("Diagram.Left");
         InGameModeBox.Content = Localization.T("Diagram.InGameMode");
         InGameModeBox.ToolTip = Localization.T("Diagram.InGameMode.Tooltip");
+        if (_cpiHitTarget != null)
+        {
+            _cpiHitTarget.ToolTip = Localization.T("Diagram.CpiTooltip");
+        }
+
         ViewCaption.Text = _currentView switch
         {
             "Left" => Localization.T("Diagram.Caption.Left"),

@@ -236,7 +236,8 @@ public sealed class HidButtonTestSource : IDisposable
                 _vendorReports.Enqueue(report);
             }
         }
-        else if (VendorMirrorProvider is { } provider)
+
+        if (VendorMirrorProvider is { } provider)
         {
             IReadOnlyList<ButtonState> mirrored = provider();
             if (mirrored.Count > 0)

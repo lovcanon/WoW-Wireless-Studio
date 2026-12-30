@@ -193,6 +193,14 @@ public sealed class SteelBusSession : IDisposable
         Ioctl(SteelBusProtocol.IoctlSetMeasure, payload, 0);
     }
 
+    public void SetMeasureMode(uint deviceId, bool enable)
+    {
+        byte[] payload = new byte[5];
+        BitConverter.GetBytes(deviceId).CopyTo(payload, 0);
+        payload[4] = enable ? (byte)1 : (byte)0;
+        Ioctl(SteelBusProtocol.IoctlSetMeasure, payload, 0);
+    }
+
     public void SendSettingQuery(uint deviceId, byte selector, byte subSelector = 0)
     {
         byte[] frame = SteelBusProtocol.BuildSettingQuery(deviceId, selector, subSelector);
@@ -243,6 +251,15 @@ public sealed class SteelBusSession : IDisposable
         uint wait = WaitForSingleObject(_waitEvent, (uint)Math.Max(1, timeout.TotalMilliseconds));
         if (wait != 0)
         {
+            PumpEvents();
+            while (_responseFrames.TryDequeue(out byte[]? lateFrame))
+            {
+                if (SteelBusProtocol.TryParseStatusFrame(lateFrame, out mode, out status))
+                {
+                    return true;
+                }
+            }
+
             return false;
         }
 
@@ -268,6 +285,15 @@ public sealed class SteelBusSession : IDisposable
         uint wait = WaitForSingleObject(_waitEvent, (uint)Math.Max(1, timeout.TotalMilliseconds));
         if (wait != 0)
         {
+            PumpEvents();
+            while (_responseFrames.TryDequeue(out byte[]? lateFrame))
+            {
+                if (SteelBusProtocol.TryParseSettingValue(lateFrame, deviceId, out value))
+                {
+                    return true;
+                }
+            }
+
             return false;
         }
 
@@ -352,31 +378,35 @@ public sealed class SteelBusSession : IDisposable
 
     private byte[] Ioctl(uint code, byte[] input, int outputLength)
     {
-        byte[] output = outputLength > 0 ? new byte[outputLength] : Array.Empty<byte>();
-        bool ok = DeviceIoControl(
-            _handle,
-            code,
-            input.Length > 0 ? input : null,
-            (uint)input.Length,
-            output.Length > 0 ? output : null,
-            (uint)output.Length,
-            out uint returned,
-            IntPtr.Zero);
-        if (!ok)
+        lock (_ioGate)
         {
-            throw new Win32Exception(Marshal.GetLastWin32Error());
-        }
+            byte[] output = outputLength > 0 ? new byte[outputLength] : Array.Empty<byte>();
+            bool ok = DeviceIoControl(
+                _handle,
+                code,
+                input.Length > 0 ? input : null,
+                (uint)input.Length,
+                output.Length > 0 ? output : null,
+                (uint)output.Length,
+                out uint returned,
+                IntPtr.Zero);
+            if (!ok)
+            {
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+            }
 
-        if (returned < output.Length)
-        {
-            Array.Resize(ref output, checked((int)returned));
-        }
+            if (returned < output.Length)
+            {
+                Array.Resize(ref output, checked((int)returned));
+            }
 
-        return output;
+            return output;
+        }
     }
 
     private static byte[] DeviceIdPayload(uint deviceId) => BitConverter.GetBytes(deviceId);
     private IntPtr _waitEvent;
+    private readonly object _ioGate = new();
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool ResetEvent(IntPtr handle);

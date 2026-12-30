@@ -25,8 +25,9 @@ public partial class MainWindow
     private ToastWindow? _toast;
     private bool _refreshing;
     private bool _shutdown;
-    private bool _cpiPollInFlight;
     private uint _lastCpiStage = uint.MaxValue;
+    private volatile bool _cpiRefreshRequested;
+    private volatile bool _cpiRefreshRunning;
     private bool _devicePresent;
     private bool _profileReady;
     private bool _switchingProfile;
@@ -100,6 +101,42 @@ public partial class MainWindow
 
         ApplyLanguage();
 
+        _deviceService.NativeCpiButtonPressed += () =>
+        {
+            _cpiRefreshRequested = true;
+            if (_cpiRefreshRunning)
+            {
+                return;
+            }
+
+            _cpiRefreshRunning = true;
+            System.Threading.Tasks.Task.Run(() =>
+            {
+                while (_cpiRefreshRequested && !_shutdown)
+                {
+                    _cpiRefreshRequested = false;
+                    var result = _deviceService.ReadCpiLevel();
+                    for (int attempt = 0; attempt < 1 && !result.Ok; attempt++)
+                    {
+                        System.Threading.Thread.Sleep(20);
+                        result = _deviceService.ReadCpiLevel();
+                    }
+
+                    Dispatcher.BeginInvoke(() =>
+                    {
+                        if (_shutdown || !result.Ok || result.Level is not (1 or 2))
+                        {
+                            return;
+                        }
+
+                        ApplyCpiStage(result.Level);
+                    });
+                }
+
+                _cpiRefreshRunning = false;
+            });
+        };
+
         _statusTimer = new DispatcherTimer(DispatcherPriority.Background)
         {
             Interval = TimeSpan.FromSeconds(2)
@@ -108,7 +145,7 @@ public partial class MainWindow
         _statusTimer.Start();
         _cpiTimer = new DispatcherTimer(DispatcherPriority.Background)
         {
-            Interval = TimeSpan.FromMilliseconds(150)
+            Interval = TimeSpan.FromMilliseconds(500)
         };
         _cpiTimer.Tick += (_, _) => PollCpiStage();
         _cpiTimer.Start();
@@ -145,6 +182,18 @@ public partial class MainWindow
 
     private void OnDiagramButtonSelected(object? sender, int buttonIndex)
     {
+        if (buttonIndex == MouseDiagramView.CpiButtonIndex)
+        {
+            MappingsGrid.SelectedItem = null;
+            MouseDiagram.HighlightButton(buttonIndex);
+            FlashCpiSettings();
+            StatusText.Text = _lastCpiStage is 1 or 2
+                ? Localization.Format("Status.CpiSelected", _lastCpiStage)
+                : Localization.T("Status.CpiSelectedUnknown");
+            _statusHoldUntil = DateTime.UtcNow.AddSeconds(3);
+            return;
+        }
+
         foreach (var item in _mappings)
         {
             if (item.Index == buttonIndex)
@@ -157,6 +206,38 @@ public partial class MainWindow
                 break;
             }
         }
+    }
+
+    private DispatcherTimer? _cpiFlashTimer;
+    private int _cpiFlashTicks;
+
+    private void FlashCpiSettings()
+    {
+        if (CpiSettingsCard == null)
+        {
+            return;
+        }
+
+        var accent = (Brush)FindResource("AccentBrush");
+        CpiSettingsCard.BorderBrush = accent;
+        CpiSettingsCard.BorderThickness = new Thickness(2);
+
+        _cpiFlashTimer?.Stop();
+        _cpiFlashTicks = 0;
+        _cpiFlashTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) };
+        _cpiFlashTimer.Tick += (_, _) =>
+        {
+            _cpiFlashTicks++;
+            bool on = _cpiFlashTicks % 2 == 1;
+            CpiSettingsCard.BorderBrush = on ? accent : (Brush)FindResource("BorderBrush");
+            if (_cpiFlashTicks >= 7)
+            {
+                _cpiFlashTimer.Stop();
+                CpiSettingsCard.BorderBrush = (Brush)FindResource("BorderBrush");
+                CpiSettingsCard.BorderThickness = new Thickness(1);
+            }
+        };
+        _cpiFlashTimer.Start();
     }
 
     private void MappingsGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
@@ -1047,11 +1128,13 @@ public partial class MainWindow
     private void UpdateCpiDisplay(bool? devicePresent = null)
     {
         bool present = devicePresent ?? _devicePresent;
-        CpiStageText.Text = present && _lastCpiStage is 1 or 2
+        uint? stage = present && _lastCpiStage is 1 or 2 ? _lastCpiStage : null;
+        MouseDiagram.SetCpiStage(stage);
+        CpiStageText.Text = stage.HasValue
             ? Localization.Format(
                 "Link.CpiStageValue",
-                _lastCpiStage,
-                _lastCpiStage == 1 ? _settings.Cpi1 : _settings.Cpi2)
+                stage.Value,
+                stage.Value == 1 ? _settings.Cpi1 : _settings.Cpi2)
             : Localization.T("Common.NoData");
     }
 
@@ -1229,41 +1312,43 @@ public partial class MainWindow
         return _toast;
     }
 
-    private void PollCpiStage()
+    private void ApplyCpiStage(uint stage)
     {
-        if (_cpiPollInFlight || _buttonTestWindow != null || _shutdown)
+        if (stage is not (1 or 2) || stage == _lastCpiStage)
         {
             return;
         }
 
-        _cpiPollInFlight = true;
+        if (_lastCpiStage != uint.MaxValue)
+        {
+            ShowCpiToast(stage);
+        }
+
+        _lastCpiStage = stage;
+        UpdateCpiDisplay();
+    }
+
+    private void PollCpiStage()
+    {
+        if (_buttonTestWindow != null || _shutdown || _cpiRefreshRunning)
+        {
+            return;
+        }
+
+        _cpiRefreshRunning = true;
         var service = _deviceService;
         System.Threading.Tasks.Task.Run(() =>
         {
             var result = service.ReadCpiLevel();
             Dispatcher.BeginInvoke(() =>
             {
-                _cpiPollInFlight = false;
-                if (_shutdown || !result.Ok)
+                _cpiRefreshRunning = false;
+                if (_shutdown || !result.Ok || result.Level is not (1 or 2))
                 {
                     return;
                 }
 
-                uint stage = result.Level;
-                if (stage is not (1 or 2))
-                {
-                    return;
-                }
-
-                if (stage != _lastCpiStage)
-                {
-                    if (_lastCpiStage != uint.MaxValue)
-                    {
-                        ShowCpiToast(stage);
-                    }
-                    _lastCpiStage = stage;
-                    UpdateCpiDisplay();
-                }
+                ApplyCpiStage(result.Level);
             });
         });
     }
@@ -1324,11 +1409,24 @@ public partial class MainWindow
                     Top = -32000,
                     ShowInTaskbar = false,
                     ShowActivated = false,
-                    Opacity = 0
+                    Opacity = 1
+                };
+                warm.ContentRendered += (_, _) => warm.Close();
+                var warmFallback = new System.Windows.Threading.DispatcherTimer
+                {
+                    Interval = TimeSpan.FromSeconds(3)
+                };
+                warmFallback.Tick += (_, _) =>
+                {
+                    warmFallback.Stop();
+                    if (warm.IsLoaded)
+                    {
+                        warm.Close();
+                    }
                 };
                 warm.Show();
                 warm.UpdateLayout();
-                warm.Close();
+                warmFallback.Start();
             }
             catch
             {
