@@ -52,6 +52,12 @@ assets/*.ico
 *.nupkg
 *.snupkg
 
+# Factory SteelSeries driver payload (Engine 2.9.2014.1). The maintainer's
+# local copy under vendor/ feeds build.ps1 and the portable package, but the
+# vendor EULA does not clearly permit redistribution, so it stays out of the
+# public repository. Keep this rule last so it wins over the binary ignores.
+vendor/
+
 # Secrets, signing material, and local environment files
 *.pfx
 *.p12

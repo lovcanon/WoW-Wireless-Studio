@@ -61,14 +61,24 @@ project, not an OSI-approved open-source project**. Current source revision:
 ## Requirements
 
 - Windows 10 or 11, 64-bit
-- SteelSeries Engine **2.9.2014.1** installed once. It provides the
-  `BSteelLink` COM driver and the SteelSeries HID driver. You must obtain it
-  separately from the vendor and comply with the vendor's terms.
+- The factory SteelSeries drivers from Engine **2.9.2014.1**, now bundled in
+  the package under `drivers/SteelSeriesDrivers/`. Run `Install-Drivers.cmd`
+  once as administrator, or install SteelSeries Engine 2.9.2014.1 yourself.
+  Engine 3 / GG does not provide `BSteelLink`. The driver files ship only in
+  the maintainer's local package; public builds should install Engine
+  2.9.2014.1 from the vendor.
 - No .NET runtime needed for the release build: it is self-contained.
+
+`LICENSE` (PolyForm Noncommercial 1.0.0) covers the project's original
+source only. The SteelSeries driver binaries under the maintainer's local
+`vendor/SteelSeriesDrivers/` folder are kept out of Git because the vendor
+terms do not clearly permit redistribution; they are not licensed by
+`LICENSE`.
 
 The Engine does not have to stay open, and it can be installed on any drive:
 the app resolves the COM server path from the registry
-(`BSteelLink.BusDriver\CLSID`) instead of assuming a fixed path.
+(`BSteelLink.BusDriver\CLSID`) instead of assuming a fixed path, and falls
+back to the bundled `drivers/SteelSeriesDrivers/` folder next to the exe.
 
 ## Portable use
 
@@ -86,9 +96,25 @@ The package contains:
 | `WoWWirelessStudio.exe` | Self-contained single executable with artwork embedded |
 | `PortableShortcuts.cmd` | Optional shortcut helper (double-click, no console) |
 | `PortableShortcuts.ps1` | Scriptable shortcut / startup helper |
+| `Install-Drivers.cmd` | One-time factory driver installer (administrator) |
+| `Install-Drivers.ps1` | Scriptable driver installer |
+| `drivers/SteelSeriesDrivers/` | Factory SteelSeries driver set from Engine 2.9.2014.1 |
 | `README.txt` | Short portable instructions |
 | `README.zh-CN.md` | 中文使用与构建说明 |
 | `LICENSE`, `THIRD_PARTY_NOTICES.md`, `docs/third-party/` | 许可与第三方通知 |
+
+### Factory driver installation
+
+On a machine built from the maintainer's local payload, run
+`Install-Drivers.cmd` once (it asks for administrator rights). It installs
+the signed SteelBus enumerator driver from `drivers/SteelSeriesDrivers/` and
+registers the `BSteelLink` COM server, so a separate SteelSeries Engine
+installation is no longer required. If you already have Engine 2.9.2014.1
+installed, you can skip this step.
+
+The bundled driver files are proprietary SteelSeries binaries. This package is
+for machines licensed to use SteelSeries Engine; do not publish the zip or the
+driver files as public release assets.
 
 ### Optional shortcuts and startup
 

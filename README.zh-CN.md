@@ -30,11 +30,19 @@
 ## 系统要求
 
 - Windows 10 或 Windows 11，64 位。
-- 需要先安装一次 SteelSeries Engine **2.9.2014.1**。它提供 `BSteelLink` COM 驱动和 SteelSeries HID 驱动。
+- 原厂 SteelSeries 驱动（来自 Engine **2.9.2014.1**）已随包附带，位于 `drivers/SteelSeriesDrivers/`。
+  以管理员身份运行一次 `Install-Drivers.cmd` 即可，或自行安装 SteelSeries Engine 2.9.2014.1。
+  Engine 3 / GG 不提供 `BSteelLink`。驱动文件只随维护者的本地打包分发;
+  公开构建请自行从原厂安装 Engine 2.9.2014.1。
 - 发布版本是自包含程序，不需要额外安装 .NET 运行时。
 
+`LICENSE`（PolyForm Noncommercial 1.0.0）只覆盖项目自有源码。维护者本地
+`vendor/SteelSeriesDrivers/` 下的 SteelSeries 驱动二进制因原厂条款未明确
+允许再分发而未入库，也不在 `LICENSE` 授权范围内。
+
 Engine 不需要一直打开，也不要求安装在固定盘符；程序会从注册表
-`BSteelLink.BusDriver\CLSID` 解析 COM 服务路径。
+`BSteelLink.BusDriver\CLSID` 解析 COM 服务路径，找不到时会回退到
+exe 旁边的 `drivers/SteelSeriesDrivers/` 目录。
 
 ## 绿色版使用
 
@@ -50,8 +58,22 @@ Engine 不需要一直打开，也不要求安装在固定盘符；程序会从�
 | `WoWWirelessStudio.exe` | 自包含单文件程序，内嵌界面素材 |
 | `PortableShortcuts.cmd` | 可选快捷方式助手，双击运行 |
 | `PortableShortcuts.ps1` | 可通过脚本调用的快捷方式/开机启动助手 |
+| `Install-Drivers.cmd` | 一次性原厂驱动安装助手（需管理员权限） |
+| `Install-Drivers.ps1` | 可通过脚本调用的驱动安装助手 |
+| `drivers/SteelSeriesDrivers/` | 原厂 SteelSeries 驱动包（来自 Engine 2.9.2014.1） |
 | `README.txt` | 简短使用说明 |
 | `LICENSE`、`THIRD_PARTY_NOTICES.md`、`docs/third-party/` | 许可与第三方通知 |
+
+### 原厂驱动安装
+
+在维护者本地打包出来的机器上，以管理员身份运行一次
+`Install-Drivers.cmd`（会自动请求提权）。它会安装
+`drivers/SteelSeriesDrivers/` 中带签名的 SteelBus 枚举驱动，并注册
+`BSteelLink` COM 服务，因此不再需要单独安装 SteelSeries Engine。
+如果机器上已安装 Engine 2.9.2014.1，可以跳过此步骤。
+
+随包驱动是 SteelSeries 专有二进制，仅供已获授权使用的机器；请勿把该压缩包
+或驱动文件作为公开发布资产上传。
 
 ### 快捷方式和开机启动
 

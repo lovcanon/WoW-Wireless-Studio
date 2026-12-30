@@ -29,6 +29,25 @@ inside the corresponding NuGet packages are preserved under
 - `docs/third-party/dotnet-runtime-8.0.34/`
 - `docs/third-party/dotnet-windowsdesktop-8.0.34/`
 
+## Local build payload — proprietary, not in the public repository
+
+The maintainer's local working copy keeps the factory driver set from
+SteelSeries Engine 2.9.2014.1 under `vendor/SteelSeriesDrivers/`, and
+`build.ps1` ships it in the local portable package under
+`drivers/SteelSeriesDrivers/` next to the `Install-Drivers` helper. These
+files are **not committed**: the same-era SteelSeries/Ideazon EULA
+("install and use one copy ... in conjunction with the hardware") restricts
+copying and distribution, and the full GG-era EULA text has no public URL,
+so public redistribution is treated as not permitted:
+
+| Component / material | Version / source | Rights holder / status | Use in project |
+| --- | --- | --- | --- |
+| `vendor/SteelSeriesDrivers/` (`SteelBus.sys`, `SteelBus64.sys`, `SteelBus.inf`, `SteelBus.cat`, `BSteelLink.dll`, `BSteelSetup.dll`, `BSteelSetupCmd.inst`, `SSEExt.dll`, `x2api.dll`, `System.Data.SQLite.dll`, SAlpha PS/2 and HID driver files) | Extracted from SteelSeries Engine 2.9.2014.1 | © SteelSeries; proprietary. Local use on machines licensed to run the vendor software | Installed by `portable/Install-Drivers.ps1` (SteelBus enumerator + `BSteelLink` COM registration); loaded by `Services/SteelSeriesDeviceService.cs` as a DLL-directory fallback |
+
+The portable zip that bundles them is for licensed machines and should not
+be offered as a public download. Public users should install SteelSeries
+Engine 2.9.2014.1 from the vendor instead.
+
 ## Local development only — not relicensed or distributed by this repository
 
 The following files exist in the local working tree and are needed by the
@@ -51,9 +70,11 @@ written permission from the rights holder.
 - Microsoft .NET application framework, WPF, WinForms, and Windows APIs are
   used under their own license terms; only the MIT-licensed self-contained
   runtime files are listed above.
-- SteelSeries Engine itself, the mouse firmware, the SteelSeries driver, and
-  any manufacturer-provided SDK or profile files are not licensed or
-  distributed by this repository. Users must obtain them from the vendor.
+- SteelSeries Engine itself, the mouse firmware, the factory driver files,
+  and any manufacturer-provided SDK or profile files are not licensed or
+  distributed by this repository. The local `vendor/SteelSeriesDrivers/`
+  copies (see above) exist only on the maintainer's machine; public users
+  must obtain them from the vendor.
 
 ## License texts are authoritative
 

@@ -104,3 +104,26 @@ the complete staged tree, review large text/binary files, and rotate any
 credential that appears to have been exposed. Never include a local
 `%LOCALAPPDATA%` settings or crash log in the repository; those can contain
 device IDs, paths, or timestamps.
+
+## 2026-12-30 addendum: factory drivers bundled in local packages
+
+Starting with v0.10.0-beta, `build.ps1` copies the factory SteelSeries driver
+set from the maintainer's licensed local Engine 2.9.2014.1 extraction into
+`vendor/SteelSeriesDrivers/` and ships it in the portable package under
+`drivers/SteelSeriesDrivers/`, together with the `Install-Drivers.cmd`/`.ps1`
+helper that installs the SteelBus enumerator devnode and registers the COM
+class.
+
+EULA review on 2026-12-30: the full GG-era EULA has no public URL, but the
+same-vendor EULA template of the Engine era (Ideazon/SteelSeries "END-USER
+LICENSE AGREEMENT", e.g. Zboard ZBD101 manual) grants only "a personal,
+non-exclusive, restricted right to install and use one copy ... solely for
+use in conjunction with the hardware" and lists "distribute" and "copy"
+among the restricted acts. Public redistribution of the driver binaries is
+therefore treated as not permitted, and `vendor/` is ignored by Git: it
+exists only in the maintainer's local working copy and feeds the local
+portable zip. The vendor binaries remain the property of SteelSeries and
+are not licensed by `LICENSE`. The zip is for use on machines licensed to
+run SteelSeries Engine and must not be uploaded as a public release asset,
+embedded archive, or Git LFS object. Vendor artwork exclusions in
+`assets/README.md` are unchanged.

@@ -145,7 +145,8 @@ public sealed class SteelSeriesDeviceService : IDisposable
     // The SteelSeries Engine installer registers the BSteelLink COM class with an
     // absolute InprocServer32 path, so the installation directory can be read
     // instead of hard-coding a drive letter. Falls back to the default install
-    // locations of the 32/64-bit installers.
+    // locations of the 32/64-bit installers, and to the factory driver set
+    // bundled with the portable package under drivers\SteelSeriesDrivers.
     private static string ResolveDriversPath()
     {
         foreach (var root in new[]
@@ -159,6 +160,16 @@ public sealed class SteelSeriesDeviceService : IDisposable
             if (path != null)
             {
                 return path;
+            }
+        }
+
+        var exeDirectory = Path.GetDirectoryName(Environment.ProcessPath);
+        if (!string.IsNullOrEmpty(exeDirectory))
+        {
+            var bundled = Path.Combine(exeDirectory, "drivers", "SteelSeriesDrivers");
+            if (File.Exists(Path.Combine(bundled, "BSteelLink.dll")))
+            {
+                return bundled;
             }
         }
 
@@ -1155,6 +1166,10 @@ public sealed class SteelSeriesDeviceService : IDisposable
             _mappingSession = new ButtonMappingSession(Array.Empty<ButtonMapping>());
             _mappingSession.NativeKeyPump = PumpNativeKeyEvents;
             _mappingSession.Start();
+            if (_mappingSuspendRequested)
+            {
+                _mappingSession.Suspend();
+            }
         }
 
         _mappingSession.NativeKeyTransport = _independentClient == null;
@@ -1188,7 +1203,7 @@ public sealed class SteelSeriesDeviceService : IDisposable
 
         if (_mappingSession is { IsRunning: true, IsSuspended: false })
         {
-            return Array.Empty<ButtonState>();
+            return DrainVendorButtonMirror();
         }
 
         try
@@ -1244,9 +1259,19 @@ public sealed class SteelSeriesDeviceService : IDisposable
         }
     }
 
-    public void SuspendIndependentMappingSession() => _mappingSession?.Suspend();
+    public void SuspendIndependentMappingSession()
+    {
+        _mappingSuspendRequested = true;
+        _mappingSession?.Suspend();
+    }
 
-    public void ResumeIndependentMappingSession() => _mappingSession?.Resume();
+    public void ResumeIndependentMappingSession()
+    {
+        _mappingSuspendRequested = false;
+        _mappingSession?.Resume();
+    }
+
+    private volatile bool _mappingSuspendRequested;
 
     public readonly record struct CpiReadResult(bool Ok, uint Level, string? Error);
 
