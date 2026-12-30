@@ -200,6 +200,10 @@ public sealed class ButtonMappingSession : IDisposable
                 SafeSend(action);
             }
 
+            while (_vendorMirror.TryDequeue(out _))
+            {
+            }
+
             _hookHeld.Clear();
             CloseClient();
         }
@@ -580,6 +584,10 @@ public sealed class ButtonMappingSession : IDisposable
             _actionTrace.AppendLine(
                 $"{DateTime.Now:HH:mm:ss.fff} {source} b={state.ButtonIndex} down={state.IsDown}");
             _vendorMirror.Enqueue(state);
+        }
+
+        while (_vendorMirror.Count > 512 && _vendorMirror.TryDequeue(out _))
+        {
         }
 
         _runtime.ApplyStates(vendorStates);
